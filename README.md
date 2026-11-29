@@ -15,9 +15,9 @@ The project uses Java 25, Maven, and JavaFX 21.
 
 The Maven wrapper downloads the pinned Maven version on its first run, so a separate Maven installation is not needed. `Main` is a plain Java bootstrap that delegates to `HotelApplication`, avoiding the JDK's special module-path check on JavaFX application entry points. For a terminal launch, use `.\mvnw.cmd javafx:run` rather than raw `java` or Code Runner; the JavaFX Maven plugin supplies the required runtime modules.
 
-On the first launch, create the initial administrator account. The application displays a generated referral key after setup; keep a copy before closing that screen. Later accounts need the key, a username, and a password, and can select either the receptionist or administrator role.
+On the first launch, create the initial administrator account. The application displays a generated referral key after setup; use its copy button before closing that screen. Later accounts need the key, a username, and a password, and can select either the receptionist or administrator role.
 
-**Referral-key note:** The key is reusable. Anyone who has it can create an account and choose Administrator, so share it only with trusted users. The key is shown during first setup and is not stored in readable form for later display. An administrator can generate a replacement from the Finance & Rates tab; that immediately invalidates the old key, and the replacement is shown only once.
+**Referral-key note:** The key is reusable. Anyone who has it can create an account and choose Administrator, so share it only with trusted users. The key is encrypted for later display and remains available through the developer console after signing in. An administrator can generate a replacement from the Finance & Rates tab; that immediately invalidates the old key, and the replacement includes a copy button.
 
 ## Included workflows
 
@@ -26,6 +26,19 @@ On the first launch, create the initial administrator account. The application d
 - **Guest directory:** search saved active and completed stays by partial name or exact ID/passport number.
 - **Staff and finance:** administrators can update department headcounts/salaries, room-tier prices, and fixed/utility costs; payroll and the operating P&L are recalculated from those values.
 - **Add-ons and estimates:** add meal, laundry, or airport-transfer line items to an invoice, or estimate charges for an active guest.
+- **User performance:** administrators can view current-week check-ins and completed invoices by account, see receptionists with activity that week, and export the same information as Markdown.
+
+## Developer console and reports
+
+Press `~` in the application window to open the semi-transparent developer console; `Esc` closes it. The initial developer passcode is the exact, case-sensitive phrase `Swordfish`. After authentication, the available commands are:
+
+- `reset` — asks for confirmation, then removes account, hotel, and performance records and generated AM reports, and returns to first-time setup. The console logs and developer passcode are kept.
+- `refkey` — displays the current referral key when it is available; sign in first if the hotel data key needs to be unlocked.
+- `newpword` — sets a replacement developer passcode (at least eight characters), stored as a salted password verifier.
+
+Console incidents are written to `%USERPROFILE%\.am-hotel-management-system-console` in numbered `AMHM Console Log - [N].txt` files, with no more than 100 entries per file. This folder is separate from `%USERPROFILE%\.am-hotel-management-system`; reset preserves the audit trail and developer passcode. Password text is never included in the console log.
+
+Successful check-ins and completed invoices are counted separately for the account performing each action. Administrators can export a Monday–Sunday performance report to `Documents\AM Reports`. When the application starts in a later month than the last recorded user action, it creates a Markdown report for that last active month, clears its monthly activity data, and shows a notice before sign-in. The report includes account serials, usernames, roles, action counts, period, and generation time.
 
 The initial setup uses 50 Standard rooms at Rs. 2,000/night, 30 Deluxe rooms at Rs. 3,500/night, and 20 Luxury Suites at Rs. 5,500/night, along with a configured staff roster and expense defaults. Rooms start vacant so new installations do not contain sample stays.
 
@@ -37,4 +50,4 @@ The initial setup uses 50 Standard rooms at Rs. 2,000/night, 30 Deluxe rooms at 
 - `com.amhotel.controller` and `com.amhotel.view` — JavaFX navigation and role-aware screens.
 - `com.amhotel.exception` — clear account and persistence failures.
 
-The local data directory is `%USERPROFILE%\.am-hotel-management-system`. Hotel records are serialized and protected with AES-GCM. Passwords are stored as salted PBKDF2 verifiers; the account registry contains the minimum metadata needed to verify a login and unlock the hotel data key.
+The local data directory is `%USERPROFILE%\.am-hotel-management-system`. Hotel records are serialized and protected with AES-GCM. Passwords are stored as salted PBKDF2 verifiers; the account registry contains the minimum metadata needed to verify a login and unlock the hotel data key. User-performance activity is kept separately from encrypted guest records so month-end reports can be generated before sign-in.

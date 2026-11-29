@@ -52,11 +52,18 @@ public final class AccountRepository {
                         decode(properties, prefix + "key.iv"),
                         decode(properties, prefix + "key.data")));
             }
+            byte[] displayKeyIv = optionalDecode(properties, "referral.display.iv");
+            byte[] displayKeyCipherText = optionalDecode(properties, "referral.display.data");
+            if ((displayKeyIv == null) != (displayKeyCipherText == null)) {
+                throw new IllegalArgumentException("The saved referral-key display value is incomplete.");
+            }
             return new AccountRegistry(accounts,
                     decode(properties, "referral.salt"),
                     decode(properties, "referral.verifier"),
                     decode(properties, "referral.key.iv"),
-                    decode(properties, "referral.key.data"));
+                    decode(properties, "referral.key.data"),
+                    displayKeyIv,
+                    displayKeyCipherText);
         } catch (IOException | IllegalArgumentException ex) {
             throw new PersistenceException("Could not read the local account registry.", ex);
         }
@@ -80,6 +87,12 @@ public final class AccountRepository {
         properties.setProperty("referral.verifier", encode(registry.getReferralVerifier()));
         properties.setProperty("referral.key.iv", encode(registry.getReferralWrappedKeyIv()));
         properties.setProperty("referral.key.data", encode(registry.getReferralWrappedDataKey()));
+        byte[] displayKeyIv = registry.getReferralDisplayKeyIv();
+        byte[] displayKeyCipherText = registry.getReferralDisplayKeyCipherText();
+        if (displayKeyIv != null && displayKeyCipherText != null) {
+            properties.setProperty("referral.display.iv", encode(displayKeyIv));
+            properties.setProperty("referral.display.data", encode(displayKeyCipherText));
+        }
 
         Path temporaryFile = registryFile.resolveSibling(registryFile.getFileName() + "." + UUID.randomUUID() + ".tmp");
         try {
@@ -117,6 +130,11 @@ public final class AccountRepository {
 
     private static byte[] decode(Properties properties, String key) {
         return Base64.getDecoder().decode(required(properties, key));
+    }
+
+    private static byte[] optionalDecode(Properties properties, String key) {
+        String value = properties.getProperty(key);
+        return value == null ? null : Base64.getDecoder().decode(value);
     }
 
     private static String encode(byte[] value) {

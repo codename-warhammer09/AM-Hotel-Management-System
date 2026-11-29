@@ -3,18 +3,36 @@ package com.amhotel.controller;
 import com.amhotel.exception.PersistenceException;
 import com.amhotel.model.HotelState;
 import com.amhotel.repository.AccountRepository;
+import com.amhotel.repository.ConsoleRepository;
 import com.amhotel.repository.EncryptedHotelRepository;
+import com.amhotel.repository.PerformanceRepository;
 import com.amhotel.service.AccountService;
+import com.amhotel.service.DeveloperConsoleService;
+import com.amhotel.service.PerformanceService;
 import com.amhotel.service.RegistrationResult;
 import com.amhotel.service.Session;
 import com.amhotel.view.AuthenticationView;
 import com.amhotel.view.DashboardView;
+import com.amhotel.view.DeveloperConsoleView;
+import com.amhotel.view.ReferralKeyNotice;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Opens authenticated sessions and coordinates the view with encrypted storage.
@@ -23,14 +41,30 @@ public final class ApplicationController {
     private final Stage stage;
     private final AccountService accountService;
     private final EncryptedHotelRepository hotelRepository;
+    private final Path dataDirectory;
+    private final PerformanceService performanceService;
+    private final DeveloperConsoleService developerConsole;
     private Session session;
     private HotelState hotel;
+    private String latestReferralKey;
+    private boolean rolloverChecked;
 
     public ApplicationController(Stage stage) {
         this.stage = stage;
-        Path dataDirectory = Path.of(System.getProperty("user.home"), ".am-hotel-management-system");
+        Path userHome = Path.of(System.getProperty("user.home"));
+        dataDirectory = userHome.resolve(".am-hotel-management-system");
         accountService = new AccountService(new AccountRepository(dataDirectory.resolve("accounts.properties")));
         hotelRepository = new EncryptedHotelRepository(dataDirectory.resolve("hotel-state.bin"));
+        performanceService = new PerformanceService(
+                new PerformanceRepository(dataDirectory.resolve("user-performance.properties")),
+                userHome.resolve("Documents"));
+        Path consoleDirectory = userHome.resolve(".am-hotel-management-system-console");
+        developerConsole = new DeveloperConsoleService(new ConsoleRepository(consoleDirectory),
+                () -> session == null ? null : session.getUsername(),
+                this::currentReferralKey,
+                () -> accountService.isConfigured() && session == null,
+                this::confirmReset,
+                this::resetLocalData);
         stage.setTitle("AM Hotel Management System");
         stage.setMinWidth(980);
         stage.setMinHeight(720);
@@ -39,8 +73,18 @@ public final class ApplicationController {
     public void showAuthentication() {
         AuthenticationView view = new AuthenticationView(accountService,
                 this::openSavedHotel, this::finishFirstSetup);
-        stage.setScene(new Scene(view, 1050, 760));
-        stage.show();
+        display(view, 1050, 760);
+        if (!rolloverChecked) {
+            rolloverChecked = true;
+            try {
+                Optional<YearMonth> rolledMonth = performanceService.processMonthRollover(
+                        accountService.getAccountSummaries(), LocalDateTime.now());
+                rolledMonth.ifPresent(month -> showMonthlyReportNotice(month));
+            } catch (RuntimeException ex) {
+                showError("The previous month's performance report could not be generated. "
+                        + "Activity counts were not reset.", ex);
+            }
+        }
     }
 
     private void finishFirstSetup(RegistrationResult result) {
@@ -56,13 +100,9 @@ public final class ApplicationController {
         } finally {
             Arrays.fill(key, (byte) 0);
         }
-        Alert keyNotice = new Alert(Alert.AlertType.INFORMATION);
-        keyNotice.setTitle("Save your referral key");
-        keyNotice.setHeaderText("Keep this key for future account creation");
-        keyNotice.setContentText("Referral key: " + result.referralKey()
-                + "\n\nThis reusable key lets its holder create an account and choose either role, including administrator. "
-                + "Share it only with people you trust. It is shown only during this setup.");
-        keyNotice.showAndWait();
+        latestReferralKey = result.referralKey();
+        ReferralKeyNotice.show("Save your referral key", "Keep this key for future account creation",
+                result.referralKey());
         openDashboard(result.session(), initialState);
     }
 
@@ -89,9 +129,113 @@ public final class ApplicationController {
         session = activeSession;
         hotel = state;
         DashboardView view = new DashboardView(hotel, session, this::saveHotel, this::logOut,
-                () -> accountService.rotateReferralKey(session));
-        stage.setScene(new Scene(view, 1200, 820));
+                this::rotateReferralKey, this::recordActivity, performanceService,
+                accountService::getAccountSummaries);
+        display(view, 1200, 820);
+    }
+
+    private String rotateReferralKey() {
+        latestReferralKey = accountService.rotateReferralKey(session);
+        return latestReferralKey;
+    }
+
+    private void recordActivity(PerformanceRepository.Action action) {
+        performanceService.recordAction(session.getUsername(), action);
+    }
+
+    private String currentReferralKey() {
+        if (latestReferralKey != null) {
+            return latestReferralKey;
+        }
+        return accountService.getCurrentReferralKey(session);
+    }
+
+    private void display(Node content, double width, double height) {
+        StackPane root = new StackPane(content);
+        DeveloperConsoleView consoleView = new DeveloperConsoleView(developerConsole);
+        root.getChildren().add(consoleView);
+        StackPane.setAlignment(consoleView, javafx.geometry.Pos.TOP_CENTER);
+        Scene scene = new Scene(root, width, height);
+        scene.addEventFilter(KeyEvent.KEY_TYPED, event -> {
+            if (isDeveloperConsoleShortcut(event)) {
+                if (!consoleView.isOpen()) {
+                    consoleView.open();
+                }
+                event.consume();
+            }
+        });
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (consoleView.isOpen() && event.getCode() == KeyCode.ESCAPE) {
+                consoleView.closeConsole();
+                event.consume();
+            } else if (!consoleView.isOpen() && isDeveloperConsoleShortcut(event)) {
+                consoleView.open();
+                event.consume();
+            }
+        });
+        stage.setScene(scene);
         stage.show();
+    }
+
+    static boolean isDeveloperConsoleShortcut(KeyEvent event) {
+        return "~".equals(event.getCharacter())
+                || "~".equals(event.getText())
+                || event.getCode() == KeyCode.DEAD_TILDE
+                || event.getCode() == KeyCode.BACK_QUOTE && event.isShiftDown();
+    }
+
+    private boolean confirmReset() {
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        ButtonType yes = new ButtonType("Yes");
+        ButtonType no = new ButtonType("No");
+        confirmation.setTitle("Reset application");
+        confirmation.setHeaderText(null);
+        confirmation.setContentText(
+                "This wipes all data and resets the state of the application. Are you sure you want to proceed?");
+        confirmation.getButtonTypes().setAll(yes, no);
+        return confirmation.showAndWait().filter(button -> button == yes).isPresent();
+    }
+
+    private void resetLocalData() {
+        List<String> recordNames = List.of(
+                "accounts.properties",
+                "hotel-state.bin",
+                "user-performance.properties");
+        performanceService.deleteGeneratedReports();
+        try {
+            if (Files.isDirectory(dataDirectory)) {
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(dataDirectory)) {
+                    for (Path file : files) {
+                        String name = file.getFileName().toString();
+                        if (recordNames.stream().anyMatch(recordName ->
+                                name.startsWith(recordName + ".") && name.endsWith(".tmp"))) {
+                            Files.deleteIfExists(file);
+                        }
+                    }
+                }
+            }
+            for (String recordName : recordNames) {
+                Files.deleteIfExists(dataDirectory.resolve(recordName));
+            }
+        } catch (IOException ex) {
+            throw new PersistenceException("The local application reset did not complete.", ex);
+        }
+        if (session != null) {
+            session.close();
+            session = null;
+        }
+        hotel = null;
+        latestReferralKey = null;
+        showAuthentication();
+    }
+
+    private void showMonthlyReportNotice(YearMonth month) {
+        Alert notice = new Alert(Alert.AlertType.INFORMATION);
+        notice.setTitle("Monthly report generated");
+        notice.setHeaderText("The previous activity period has been finalized");
+        notice.setContentText("The report for " + month + " was saved in Documents\\AM Reports. "
+                + "Monthly activity counters have been reset.");
+        notice.showAndWait();
     }
 
     private void saveHotel() {

@@ -7,8 +7,10 @@ import com.amhotel.repository.AccountRegistry;
 import com.amhotel.repository.AccountRepository;
 import com.amhotel.repository.CryptoSupport;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Handles local signup and login without ever writing a plain-text password.
@@ -41,16 +43,19 @@ public final class AccountService {
         byte[] salt = CryptoSupport.newSalt();
         byte[] material = null;
         byte[] dataKey = administrator.copyDataKey();
+        byte[] displayKey = referralKey.getBytes(StandardCharsets.UTF_8);
         try {
             material = CryptoSupport.deriveMaterial(referralChars, salt);
             CryptoSupport.EncryptedValue wrappedKey = wrapKey(material, dataKey);
+            CryptoSupport.EncryptedValue displayValue = CryptoSupport.encrypt(dataKey, displayKey);
             repository.save(registry.withReferralKey(salt, CryptoSupport.firstHalf(material),
-                    wrappedKey.iv(), wrappedKey.cipherText()));
+                    wrappedKey.iv(), wrappedKey.cipherText(), displayValue.iv(), displayValue.cipherText()));
             return referralKey;
         } finally {
             Arrays.fill(referralChars, '\0');
             clear(material);
             clear(dataKey);
+            clear(displayKey);
         }
     }
 
@@ -67,10 +72,12 @@ public final class AccountService {
         byte[] referralMaterial = null;
         byte[] passwordMaterial = null;
         byte[] dataKey = null;
+        byte[] displayKey = referralKey.getBytes(StandardCharsets.UTF_8);
         try {
             referralMaterial = CryptoSupport.deriveMaterial(referralChars, referralSalt);
             dataKey = CryptoSupport.newDataKey();
             CryptoSupport.EncryptedValue referralWrappedKey = wrapKey(referralMaterial, dataKey);
+            CryptoSupport.EncryptedValue referralDisplayValue = CryptoSupport.encrypt(dataKey, displayKey);
             byte[] passwordSalt = CryptoSupport.newSalt();
             passwordMaterial = CryptoSupport.deriveMaterial(password, passwordSalt);
             CryptoSupport.EncryptedValue passwordWrappedKey = wrapKey(passwordMaterial, dataKey);
@@ -79,13 +86,15 @@ public final class AccountService {
                     passwordWrappedKey.iv(), passwordWrappedKey.cipherText());
             AccountRegistry registry = new AccountRegistry(new ArrayList<>(java.util.List.of(firstAccount)),
                     referralSalt, CryptoSupport.firstHalf(referralMaterial),
-                    referralWrappedKey.iv(), referralWrappedKey.cipherText());
+                    referralWrappedKey.iv(), referralWrappedKey.cipherText(),
+                    referralDisplayValue.iv(), referralDisplayValue.cipherText());
             repository.save(registry);
             return new RegistrationResult(new Session(username.trim(), UserRole.ADMINISTRATOR, dataKey), referralKey);
         } finally {
             clear(referralMaterial);
             clear(passwordMaterial);
             clear(dataKey);
+            clear(displayKey);
             Arrays.fill(referralChars, '\0');
             Arrays.fill(password, '\0');
         }
@@ -174,6 +183,44 @@ public final class AccountService {
         } finally {
             Arrays.fill(password, '\0');
         }
+    }
+
+    public String getCurrentReferralKey(Session activeSession) {
+        if (activeSession == null) {
+            return null;
+        }
+        AccountRegistry registry = repository.load();
+        if (registry == null) {
+            return null;
+        }
+        byte[] iv = registry.getReferralDisplayKeyIv();
+        byte[] cipherText = registry.getReferralDisplayKeyCipherText();
+        if (iv == null || cipherText == null) {
+            return null;
+        }
+        byte[] dataKey = activeSession.copyDataKey();
+        byte[] keyBytes = null;
+        try {
+            keyBytes = CryptoSupport.decrypt(dataKey, iv, cipherText);
+            return new String(keyBytes, StandardCharsets.UTF_8);
+        } finally {
+            clear(dataKey);
+            clear(keyBytes);
+        }
+    }
+
+    public List<AccountSummary> getAccountSummaries() {
+        AccountRegistry registry = repository.load();
+        if (registry == null) {
+            return List.of();
+        }
+        List<AccountRecord> accounts = registry.getAccounts();
+        List<AccountSummary> summaries = new ArrayList<>(accounts.size());
+        for (int index = 0; index < accounts.size(); index++) {
+            AccountRecord account = accounts.get(index);
+            summaries.add(new AccountSummary(index + 1, account.getUsername(), account.getRole()));
+        }
+        return List.copyOf(summaries);
     }
 
     private static void validateCredentials(String username, char[] password) {

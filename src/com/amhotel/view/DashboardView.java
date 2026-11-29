@@ -10,9 +10,13 @@ import com.amhotel.model.StaffDepartment;
 import com.amhotel.model.Stay;
 import com.amhotel.model.UserRole;
 import com.amhotel.service.AddOnService;
+import com.amhotel.service.AccountSummary;
 import com.amhotel.service.GuestDirectoryService;
 import com.amhotel.service.HotelService;
+import com.amhotel.service.PerformanceService;
+import com.amhotel.service.PerformanceService.PerformanceRow;
 import com.amhotel.service.Session;
+import com.amhotel.repository.PerformanceRepository.Action;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -38,6 +42,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -45,6 +52,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.function.Consumer;
 
 /**
  * Desk and administrator workspaces; administrative tabs stay out of receptionist sessions.
@@ -57,6 +65,9 @@ public final class DashboardView extends BorderPane {
     private final Runnable save;
     private final Runnable logOut;
     private final Supplier<String> rotateReferralKey;
+    private final Consumer<Action> recordActivity;
+    private final PerformanceService performanceService;
+    private final Supplier<List<AccountSummary>> accountSummaries;
     private final HotelService hotelService;
     private final GuestDirectoryService directory;
     private final GridPane roomGrid = new GridPane();
@@ -73,14 +84,22 @@ public final class DashboardView extends BorderPane {
     private final Map<Department, Label> payrollLabels = new EnumMap<>(Department.class);
     private final ComboBox<String> rateType = new ComboBox<>();
     private final TextField nightlyRate = new TextField();
+    private TableView<PerformanceRow> performanceTable;
+    private TableView<AccountSummary> activeReceptionistTable;
+    private Label performancePeriod;
 
     public DashboardView(HotelState hotel, Session session, Runnable save, Runnable logOut,
-                         Supplier<String> rotateReferralKey) {
+                         Supplier<String> rotateReferralKey, Consumer<Action> recordActivity,
+                         PerformanceService performanceService,
+                         Supplier<List<AccountSummary>> accountSummaries) {
         this.hotel = hotel;
         this.session = session;
         this.save = save;
         this.logOut = logOut;
         this.rotateReferralKey = rotateReferralKey;
+        this.recordActivity = recordActivity;
+        this.performanceService = performanceService;
+        this.accountSummaries = accountSummaries;
         hotelService = new HotelService(hotel);
         directory = new GuestDirectoryService(hotel);
 
@@ -118,6 +137,7 @@ public final class DashboardView extends BorderPane {
         if (session.getRole() == UserRole.ADMINISTRATOR) {
             tabs.getTabs().add(tab("Staff", buildStaffManagement()));
             tabs.getTabs().add(tab("Finance & Rates", buildFinance()));
+            tabs.getTabs().add(tab("User Performance", buildUserPerformance()));
         }
         return tabs;
     }
@@ -138,6 +158,7 @@ public final class DashboardView extends BorderPane {
             Stay stay = hotelService.checkIn(roomType.getValue(),
                     new com.amhotel.model.Guest(guestName.getText(), contact.getText(), identification.getText()),
                     checkInDate.getValue());
+            recordActivity.accept(Action.CHECK_IN);
             save.run();
             invoiceOutput.setText("Check-in complete. " + stay.getGuest().getFullName()
                     + " is assigned to Room " + stay.getRoomNumber() + " (" + roomType.getValue() + ").");
@@ -146,6 +167,7 @@ public final class DashboardView extends BorderPane {
             identification.clear();
             refreshRoomMatrix();
             refreshGuestTable(hotel.getStayHistory());
+            refreshUserPerformance();
         }));
 
         TextField roomNumber = new TextField();
@@ -164,12 +186,14 @@ public final class DashboardView extends BorderPane {
                             && candidate.getCheckOutDate() != null
                             && candidate.getInvoice() == invoice)
                     .findFirst().orElseThrow();
+            recordActivity.accept(Action.INVOICE_GENERATED);
             save.run();
             invoiceOutput.setText(formatInvoice(stay));
             roomNumber.clear();
             refreshRoomMatrix();
             refreshGuestTable(hotel.getStayHistory());
             refreshFinance();
+            refreshUserPerformance();
         }));
 
         invoiceOutput.setEditable(false);
@@ -296,13 +320,7 @@ public final class DashboardView extends BorderPane {
         Button rotateKey = new Button("Rotate account referral key");
         rotateKey.setOnAction(event -> perform(() -> {
             String newKey = rotateReferralKey.get();
-            Alert keyNotice = new Alert(Alert.AlertType.INFORMATION);
-            keyNotice.setTitle("New referral key");
-            keyNotice.setHeaderText("The previous key no longer works");
-            keyNotice.setContentText("New key: " + newKey
-                    + "\n\nThis reusable key lets its holder create an account and choose either role. "
-                    + "Copy it now; it will not be shown again.");
-            keyNotice.showAndWait();
+            ReferralKeyNotice.show("New referral key", "The previous key no longer works", newKey);
         }));
 
         TextField estimateRoom = new TextField();
@@ -331,6 +349,64 @@ public final class DashboardView extends BorderPane {
                 card("Interim bill estimator", estimateForm, estimateAddOns, estimate, invoiceOutput));
         content.setPadding(new Insets(18));
         return new ScrollPane(content);
+    }
+
+    private Node buildUserPerformance() {
+        performanceTable = new TableView<>();
+        TableColumn<PerformanceRow, String> serial = new TableColumn<>("Serial");
+        serial.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                Integer.toString(cell.getValue().serialNumber())));
+        TableColumn<PerformanceRow, String> username = new TableColumn<>("Username");
+        username.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().username()));
+        TableColumn<PerformanceRow, String> role = new TableColumn<>("Role");
+        role.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                cell.getValue().role() == UserRole.ADMINISTRATOR ? "Administrator" : "Receptionist"));
+        TableColumn<PerformanceRow, String> checkIns = new TableColumn<>("Guests checked in");
+        checkIns.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                Integer.toString(cell.getValue().checkIns())));
+        TableColumn<PerformanceRow, String> invoices = new TableColumn<>("Invoices generated");
+        invoices.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                Integer.toString(cell.getValue().invoices())));
+        performanceTable.getColumns().setAll(List.of(serial, username, role, checkIns, invoices));
+        performanceTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+
+        activeReceptionistTable = new TableView<>();
+        TableColumn<AccountSummary, String> receptionistSerial = new TableColumn<>("Serial");
+        receptionistSerial.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                Integer.toString(cell.getValue().serialNumber())));
+        TableColumn<AccountSummary, String> receptionistUsername = new TableColumn<>("Username");
+        receptionistUsername.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().username()));
+        activeReceptionistTable.getColumns().setAll(List.of(receptionistSerial, receptionistUsername));
+        activeReceptionistTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+
+        performancePeriod = new Label();
+        Button export = primaryButton("Export this week's report (.md)");
+        export.setOnAction(event -> perform(() -> {
+            var report = performanceService.generateWeeklyReport(accountSummaries.get(), LocalDateTime.now());
+            information("Performance report created", report.toString());
+        }));
+        refreshUserPerformance();
+        VBox content = new VBox(14,
+                performancePeriod,
+                card("User performance for the current week", performanceTable, export),
+                card("Active receptionists", activeReceptionistTable));
+        content.setPadding(new Insets(18));
+        return content;
+    }
+
+    private void refreshUserPerformance() {
+        if (performanceTable == null || activeReceptionistTable == null) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate weekStart = now.toLocalDate()
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        List<AccountSummary> accounts = accountSummaries.get();
+        performanceTable.getItems().setAll(performanceService.getCurrentWeekRows(accounts, now));
+        activeReceptionistTable.getItems().setAll(
+                performanceService.getActiveReceptionistsForCurrentWeek(accounts, now));
+        performancePeriod.setText("Week of " + DATE_FORMAT.format(weekStart)
+                + " (Monday–Sunday). Counts include successful check-ins and completed invoices.");
     }
 
     private HBox addOnChoices() {

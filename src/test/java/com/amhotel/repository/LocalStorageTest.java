@@ -34,6 +34,8 @@ class LocalStorageTest {
         Path stateFile = temporaryDirectory.resolve("hotel-state.bin");
         char[] administratorPassword = "Admin-Password-742!".toCharArray();
         RegistrationResult firstAdmin = accounts.createFirstAdministrator("hoteladmin", administratorPassword);
+        assertEquals(firstAdmin.referralKey(), accounts.getCurrentReferralKey(firstAdmin.session()));
+        assertFalse(Files.readString(accountFile).contains(firstAdmin.referralKey()));
         HotelState state = new HotelState();
         new HotelService(state).checkIn("Suite",
                 new Guest("Nadia Mir", "03004567891", "ID-553311"),
@@ -46,6 +48,8 @@ class LocalStorageTest {
         Session receptionist = accounts.register("frontdesk", newPassword,
                 firstAdmin.referralKey(), UserRole.RECEPTIONIST);
         receptionist.close();
+        assertEquals(2, accounts.getAccountSummaries().get(1).serialNumber());
+        assertEquals("frontdesk", accounts.getAccountSummaries().get(1).username());
 
         Session signedIn = accounts.login("frontdesk", "FrontDesk-Password-992!".toCharArray());
         byte[] loginKey = signedIn.copyDataKey();
@@ -61,6 +65,8 @@ class LocalStorageTest {
                 "Some-Other-Password-123!".toCharArray(), "not-the-key", UserRole.ADMINISTRATOR));
 
         String replacementKey = accounts.rotateReferralKey(firstAdmin.session());
+        assertEquals(replacementKey, accounts.getCurrentReferralKey(firstAdmin.session()));
+        assertFalse(Files.readString(accountFile).contains(replacementKey));
         assertThrows(AccountException.class, () -> accounts.register("oldkeyuser",
                 "Some-Other-Password-123!".toCharArray(), firstAdmin.referralKey(), UserRole.RECEPTIONIST));
         Session laterAdministrator = accounts.register("secondadmin",
