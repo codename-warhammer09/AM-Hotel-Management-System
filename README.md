@@ -1,8 +1,8 @@
 # AM Hotel Management System
 
-A JavaFX desktop application for the AM Hotel Group, developed as an Object-Oriented Programming Course Semester Project by collaborators Arsal Abbas Mirza and Mirza Abdul Rafea.
+A JavaFX desktop application for the AM Hotel Group, developed as an Object-Oriented Programming Course Semester Project by Arsal Abbas Mirza (013)and Mirza Abdul Rafea (027).
 
-The system supports room allocation, guest check-in/check-out, guest lookup and history, staff and finance management, room maintenance, service add-ons, role-based accounts, and encrypted local records.
+The system supports room allocation, guest check-in/check-out, itemized invoice finalization and printing, guest lookup and history, staff and finance management, room maintenance, service add-ons, role-based accounts, and encrypted local records.
 
 ## Run the application
 
@@ -21,22 +21,26 @@ On the first launch, create the initial administrator account. The application d
 
 ## Included workflows
 
-- **Front desk:** assign the first available room of the chosen tier, validate guest details, check out by date, and print an itemized invoice. Same-day checkout has a one-night minimum.
+- **Front desk:** assign the first available room of the chosen tier, validate guest details, then review and finalize an itemized invoice before checkout. Add or remove custom expenses, apply discounts, and print the finalized invoice. Receptionist discounts above 25% require administrator credentials; administrator discounts are capped at 100%. Same-day checkout has a one-night minimum.
 - **Room matrix:** inspect all 100 rooms and see available, occupied, and maintenance states with vacancy totals. Administrators can move non-occupied rooms into or out of maintenance.
 - **Guest directory:** search saved active and completed stays by partial name or exact ID/passport number.
 - **Staff and finance:** administrators can update department headcounts/salaries, room-tier prices, and fixed/utility costs; payroll and the operating P&L are recalculated from those values.
 - **Add-ons and estimates:** add meal, laundry, or airport-transfer line items to an invoice, or estimate charges for an active guest.
+- **Preferences:** select a light or dark dashboard theme. The preference is saved per local username and restored at sign-in; the developer console keeps its own styling.
 - **User performance:** administrators can view current-week check-ins and completed invoices by account, see receptionists with activity that week, and export the same information as Markdown.
 
 ## Developer console and reports
 
 Press `~` in the application window to open the semi-transparent developer console; `Esc` closes it. The initial developer passcode is the exact, case-sensitive phrase `Swordfish`. After authentication, the available commands are:
 
-- `reset` — asks for confirmation, then removes account, hotel, and performance records and generated AM reports, and returns to first-time setup. The console logs and developer passcode are kept.
+- `reset` — asks for confirmation, then removes account, hotel, performance, and dashboard preference records and generated AM reports, and returns to first-time setup. The console logs, application action logs, and developer passcode are kept.
 - `refkey` — displays the current referral key when it is available; sign in first if the hotel data key needs to be unlocked.
 - `newpword` — sets a replacement developer passcode (at least eight characters), stored as a salted password verifier.
+- `status` — shows the signed-in user and role, room availability counts, and current application action-log file.
 
 Console incidents are written to `%USERPROFILE%\.am-hotel-management-system-console` in numbered `AMHM Console Log - [N].txt` files, with no more than 100 entries per file. This folder is separate from `%USERPROFILE%\.am-hotel-management-system`; reset preserves the audit trail and developer passcode. Password text is never included in the console log.
+
+Application actions are recorded separately under `%USERPROFILE%\.am-hotel-management-system\logs`. A new timestamp-named, unlimited text log is created for each application launch and records the active user and significant front-desk and administration actions. Reset preserves these audit logs.
 
 Successful check-ins and completed invoices are counted separately for the account performing each action. Administrators can export a Monday–Sunday performance report to `Documents\AM Reports`. When the application starts in a later month than the last recorded user action, it creates a Markdown report for that last active month, clears its monthly activity data, and shows a notice before sign-in. The report includes account serials, usernames, roles, action counts, period, and generation time.
 
@@ -50,4 +54,4 @@ The initial setup uses 50 Standard rooms at Rs. 2,000/night, 30 Deluxe rooms at 
 - `com.amhotel.controller` and `com.amhotel.view` — JavaFX navigation and role-aware screens.
 - `com.amhotel.exception` — clear account and persistence failures.
 
-The local data directory is `%USERPROFILE%\.am-hotel-management-system`. Hotel records are serialized and protected with AES-GCM. Passwords are stored as salted PBKDF2 verifiers; the account registry contains the minimum metadata needed to verify a login and unlock the hotel data key. User-performance activity is kept separately from encrypted guest records so month-end reports can be generated before sign-in.
+The local data directory is `%USERPROFILE%\.am-hotel-management-system`. Hotel records are serialized and protected with AES-GCM. Passwords are stored as salted PBKDF2 verifiers; the account registry contains the minimum metadata needed to verify a login and unlock the hotel data key. User-performance activity and per-user dashboard preferences are kept separately from encrypted guest records so month-end reports can be generated before sign-in and themes can be restored at login.

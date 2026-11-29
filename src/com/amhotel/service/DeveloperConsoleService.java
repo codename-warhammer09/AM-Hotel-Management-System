@@ -5,6 +5,7 @@ import com.amhotel.repository.ConsoleRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -16,25 +17,55 @@ public final class DeveloperConsoleService {
     private final BooleanSupplier referralKeyExists;
     private final BooleanSupplier confirmReset;
     private final Runnable resetAction;
+    private final Supplier<String> status;
+    private final BiConsumer<String, String> applicationAudit;
     private final Clock clock;
 
     public DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
                                    Supplier<String> referralKey, BooleanSupplier referralKeyExists,
                                    BooleanSupplier confirmReset, Runnable resetAction) {
         this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
-                resetAction, Clock.systemDefaultZone());
+                resetAction, () -> "Application status is unavailable.", (action, details) -> { },
+                Clock.systemDefaultZone());
+    }
+
+    public DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
+                                   Supplier<String> referralKey, BooleanSupplier referralKeyExists,
+                                   BooleanSupplier confirmReset, Runnable resetAction,
+                                   Supplier<String> status) {
+        this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
+                resetAction, status, (action, details) -> { }, Clock.systemDefaultZone());
+    }
+
+    public DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
+                                   Supplier<String> referralKey, BooleanSupplier referralKeyExists,
+                                   BooleanSupplier confirmReset, Runnable resetAction,
+                                   Supplier<String> status, BiConsumer<String, String> applicationAudit) {
+        this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
+                resetAction, status, applicationAudit, Clock.systemDefaultZone());
     }
 
     DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
                              Supplier<String> referralKey, BooleanSupplier referralKeyExists,
-                             BooleanSupplier confirmReset, Runnable resetAction, Clock clock) {
+                             BooleanSupplier confirmReset, Runnable resetAction, Supplier<String> status,
+                             BiConsumer<String, String> applicationAudit,
+                             Clock clock) {
         this.repository = repository;
         this.loggedInUsername = loggedInUsername;
         this.referralKey = referralKey;
         this.referralKeyExists = referralKeyExists;
         this.confirmReset = confirmReset;
         this.resetAction = resetAction;
+        this.status = status;
+        this.applicationAudit = applicationAudit;
         this.clock = clock;
+    }
+
+    DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
+                             Supplier<String> referralKey, BooleanSupplier referralKeyExists,
+                             BooleanSupplier confirmReset, Runnable resetAction, Clock clock) {
+        this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
+                resetAction, () -> "Application status is unavailable.", (action, details) -> { }, clock);
     }
 
     public void open() {
@@ -102,9 +133,13 @@ public final class DeveloperConsoleService {
             log("newpword", "pending passcode");
             return new CommandResult("Enter a new developer passcode (at least 8 characters).", true);
         }
+        if ("status".equalsIgnoreCase(command)) {
+            log("status", "proceeded");
+            return new CommandResult(status.get(), false);
+        }
 
         log(command.isBlank() ? "(empty)" : command, "unknown");
-        return new CommandResult("Unknown command. Available commands: reset, refkey, newpword.", false);
+        return new CommandResult("Unknown command. Available commands: reset, refkey, newpword, status.", false);
     }
 
     public void setNewPasscode(char[] passcode) {
@@ -130,7 +165,9 @@ public final class DeveloperConsoleService {
     }
 
     private void log(String command, String result) {
-        repository.appendIncident(command, result, loggedInUsername.get(), LocalDateTime.now(clock));
+        String username = loggedInUsername.get();
+        repository.appendIncident(command, result, username, LocalDateTime.now(clock));
+        applicationAudit.accept("DEVELOPER_CONSOLE", command + " => " + result);
     }
 
     public record CommandResult(String output, boolean requestsNewPasscode) {

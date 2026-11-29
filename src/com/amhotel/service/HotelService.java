@@ -13,6 +13,7 @@ import com.amhotel.model.StandardRoom;
 import com.amhotel.model.StaffDepartment;
 import com.amhotel.model.Stay;
 import com.amhotel.model.SuiteRoom;
+import com.amhotel.model.UserRole;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -54,7 +55,8 @@ public final class HotelService {
         return stay;
     }
 
-    public Invoice checkOut(int roomNumber, LocalDate checkOutDate, List<AddOnService> selectedAddOns) {
+    public Invoice prepareInvoice(int roomNumber, LocalDate checkOutDate, List<InvoiceLine> addOns,
+                                  double discountPercent) {
         Room room = hotel.getRoom(roomNumber);
         Stay stay = room.getCurrentStay();
         if (stay == null) {
@@ -63,19 +65,47 @@ public final class HotelService {
         if (checkOutDate == null || checkOutDate.isBefore(stay.getCheckInDate())) {
             throw new IllegalArgumentException("Check-out date cannot be earlier than check-in.");
         }
-
-        // A same-day departure is billed as one night for consistent front-desk billing.
-        long elapsedNights = ChronoUnit.DAYS.between(stay.getCheckInDate(), checkOutDate);
-        int nights = (int) Math.max(1, elapsedNights);
+        int nights = billedNights(stay, checkOutDate);
         double roomCharges = nights * room.getNightlyRate();
-        List<InvoiceLine> lines = selectedAddOns == null ? List.of()
-                : selectedAddOns.stream().distinct().map(AddOnService::toInvoiceLine).toList();
-        Invoice invoice = new Invoice(nights, roomCharges, lines);
+        return new Invoice(nights, roomCharges, addOns, discountPercent);
+    }
 
+    public Invoice finalizeCheckout(int roomNumber, LocalDate checkOutDate, Invoice invoice,
+                                    UserRole activeRole, String approvingAdministrator) {
+        Room room = hotel.getRoom(roomNumber);
+        Stay stay = room.getCurrentStay();
+        if (stay == null) {
+            throw new IllegalStateException("That room has no active guest.");
+        }
+        if (checkOutDate == null || checkOutDate.isBefore(stay.getCheckInDate()) || invoice == null) {
+            throw new IllegalArgumentException("Check-out date and invoice details are required.");
+        }
+        if (activeRole == null) {
+            throw new IllegalArgumentException("The signed-in user's role is required.");
+        }
+        if (activeRole == UserRole.RECEPTIONIST && invoice.getDiscountPercent() > 25
+                && (approvingAdministrator == null || approvingAdministrator.isBlank())) {
+            throw new IllegalArgumentException("Discounts above 25% require administrator approval.");
+        }
+        int nights = billedNights(stay, checkOutDate);
+        double roomCharges = nights * room.getNightlyRate();
+        if (invoice.getNights() != nights || Double.compare(invoice.getRoomCharges(), roomCharges) != 0) {
+            throw new IllegalArgumentException("The invoice preview no longer matches the guest's stay.");
+        }
         stay.complete(checkOutDate, invoice);
         room.checkOut();
         hotel.addRevenue(invoice.getTotal());
         return invoice;
+    }
+
+    public void rollbackCheckout(int roomNumber, Stay stay, Invoice invoice) {
+        Room room = hotel.getRoom(roomNumber);
+        if (room.getCurrentStay() != null || stay == null || invoice == null) {
+            throw new IllegalStateException("The failed checkout cannot be rolled back.");
+        }
+        stay.reopenAfterFailedSave(invoice);
+        room.checkIn(stay);
+        hotel.removeRevenue(invoice.getTotal());
     }
 
     public Invoice estimateInvoice(int roomNumber, int nights, List<AddOnService> selectedAddOns) {
@@ -89,6 +119,10 @@ public final class HotelService {
         List<InvoiceLine> lines = selectedAddOns == null ? List.of()
                 : selectedAddOns.stream().distinct().map(AddOnService::toInvoiceLine).toList();
         return new Invoice(nights, room.getNightlyRate() * nights, lines);
+    }
+
+    private static int billedNights(Stay stay, LocalDate checkOutDate) {
+        return (int) Math.max(1, ChronoUnit.DAYS.between(stay.getCheckInDate(), checkOutDate));
     }
 
     public void setRoomInMaintenance(int roomNumber, boolean maintenance) {

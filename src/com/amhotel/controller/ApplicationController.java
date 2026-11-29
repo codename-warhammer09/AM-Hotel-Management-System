@@ -3,14 +3,17 @@ package com.amhotel.controller;
 import com.amhotel.exception.PersistenceException;
 import com.amhotel.model.HotelState;
 import com.amhotel.repository.AccountRepository;
+import com.amhotel.repository.ApplicationLogRepository;
 import com.amhotel.repository.ConsoleRepository;
 import com.amhotel.repository.EncryptedHotelRepository;
 import com.amhotel.repository.PerformanceRepository;
+import com.amhotel.repository.ThemePreferenceRepository;
 import com.amhotel.service.AccountService;
 import com.amhotel.service.DeveloperConsoleService;
 import com.amhotel.service.PerformanceService;
 import com.amhotel.service.RegistrationResult;
 import com.amhotel.service.Session;
+import com.amhotel.service.ThemePreferenceService;
 import com.amhotel.view.AuthenticationView;
 import com.amhotel.view.DashboardView;
 import com.amhotel.view.DeveloperConsoleView;
@@ -44,6 +47,8 @@ public final class ApplicationController {
     private final Path dataDirectory;
     private final PerformanceService performanceService;
     private final DeveloperConsoleService developerConsole;
+    private final ApplicationLogRepository applicationLog;
+    private final ThemePreferenceService themePreferences;
     private Session session;
     private HotelState hotel;
     private String latestReferralKey;
@@ -55,6 +60,10 @@ public final class ApplicationController {
         dataDirectory = userHome.resolve(".am-hotel-management-system");
         accountService = new AccountService(new AccountRepository(dataDirectory.resolve("accounts.properties")));
         hotelRepository = new EncryptedHotelRepository(dataDirectory.resolve("hotel-state.bin"));
+        applicationLog = new ApplicationLogRepository(dataDirectory.resolve("logs"));
+        applicationLog.beginSession();
+        themePreferences = new ThemePreferenceService(
+                new ThemePreferenceRepository(dataDirectory.resolve("user-preferences.properties")));
         performanceService = new PerformanceService(
                 new PerformanceRepository(dataDirectory.resolve("user-performance.properties")),
                 userHome.resolve("Documents"));
@@ -64,7 +73,9 @@ public final class ApplicationController {
                 this::currentReferralKey,
                 () -> accountService.isConfigured() && session == null,
                 this::confirmReset,
-                this::resetLocalData);
+                this::resetLocalData,
+                this::developerStatus,
+                this::recordAudit);
         stage.setTitle("AM Hotel Management System");
         stage.setMinWidth(980);
         stage.setMinHeight(720);
@@ -103,7 +114,12 @@ public final class ApplicationController {
         latestReferralKey = result.referralKey();
         ReferralKeyNotice.show("Save your referral key", "Keep this key for future account creation",
                 result.referralKey());
-        openDashboard(result.session(), initialState);
+        try {
+            openDashboard(result.session(), initialState);
+        } catch (RuntimeException ex) {
+            result.session().close();
+            showError("The administrator account was created, but the dashboard could not be opened.", ex);
+        }
     }
 
     private void openSavedHotel(Session authenticatedSession) {
@@ -123,15 +139,38 @@ public final class ApplicationController {
     }
 
     private void openDashboard(Session activeSession, HotelState state) {
+        DashboardView view = new DashboardView(state, activeSession, this::saveHotel, this::logOut,
+                this::rotateReferralKey, this::recordActivity, performanceService,
+                accountService::getAccountSummaries, accountService::verifyAdministratorCredentials,
+                this::recordAudit, themePreferences);
+        applicationLog.appendAction(activeSession.getUsername(), "USER_SIGNED_IN",
+                "Role " + activeSession.getRole().name());
         if (session != null) {
             session.close();
         }
         session = activeSession;
         hotel = state;
-        DashboardView view = new DashboardView(hotel, session, this::saveHotel, this::logOut,
-                this::rotateReferralKey, this::recordActivity, performanceService,
-                accountService::getAccountSummaries);
         display(view, 1200, 820);
+    }
+
+    private void recordAudit(String action, String details) {
+        applicationLog.appendAction(session == null ? null : session.getUsername(), action, details);
+    }
+
+    private String developerStatus() {
+        String identity = session == null ? "No user signed in"
+                : "Signed in as " + session.getUsername() + " (" + session.getRole().name() + ")";
+        long available = hotel == null ? 0
+                : hotel.getRooms().stream().filter(room -> room.getStatus() == com.amhotel.model.RoomStatus.AVAILABLE)
+                        .count();
+        long occupied = hotel == null ? 0
+                : hotel.getRooms().stream().filter(room -> room.getStatus() == com.amhotel.model.RoomStatus.OCCUPIED)
+                        .count();
+        long maintenance = hotel == null ? 0
+                : hotel.getRooms().stream().filter(room -> room.getStatus() == com.amhotel.model.RoomStatus.MAINTENANCE)
+                        .count();
+        return identity + "\nRooms available: " + available + ", occupied: " + occupied
+                + ", maintenance: " + maintenance + "\nApplication log: " + applicationLog.getActiveLogFile();
     }
 
     private String rotateReferralKey() {
@@ -200,7 +239,8 @@ public final class ApplicationController {
         List<String> recordNames = List.of(
                 "accounts.properties",
                 "hotel-state.bin",
-                "user-performance.properties");
+                "user-performance.properties",
+                "user-preferences.properties");
         performanceService.deleteGeneratedReports();
         try {
             if (Files.isDirectory(dataDirectory)) {
@@ -250,8 +290,9 @@ public final class ApplicationController {
     private void logOut() {
         try {
             saveHotel();
+            applicationLog.appendAction(session.getUsername(), "USER_SIGNED_OUT", "User signed out");
         } catch (RuntimeException ex) {
-            showError("Your latest hotel changes could not be saved, so you are still signed in.", ex);
+            showError("Your latest changes could not be saved or logged, so you are still signed in.", ex);
             return;
         }
         if (session != null) {
@@ -272,8 +313,14 @@ public final class ApplicationController {
 
     public void close() {
         if (session != null) {
-            session.close();
-            session = null;
+            try {
+                applicationLog.appendAction(session.getUsername(), "APPLICATION_CLOSED", "Application closed");
+            } finally {
+                session.close();
+                session = null;
+            }
+        } else {
+            applicationLog.appendAction(null, "APPLICATION_CLOSED", "Application closed");
         }
     }
 }

@@ -2,6 +2,7 @@ com\amhotel\view\AuthenticationView$1.class
 com\amhotel\HotelApplication.class
 com\amhotel\model\HotelState.class
 com\amhotel\view\DashboardView.class
+com\amhotel\view\DashboardView$2.class
 com\amhotel\controller\ApplicationController.class
 com\amhotel\exception\PersistenceException.class
 com\amhotel\model\Stay.class
@@ -13,6 +14,7 @@ com\amhotel\view\ReferralKeyNotice.class
 com\amhotel\service\GuestDirectoryService.class
 com\amhotel\service\Session.class
 com\amhotel\model\DeluxeRoom.class
+com\amhotel\service\ThemePreferenceService.class
 com\amhotel\model\StaffDepartment.class
 com\amhotel\view\DashboardView$1.class
 com\amhotel\service\AddOnService.class
@@ -40,9 +42,12 @@ com\amhotel\repository\PerformanceRepository$Action.class
 com\amhotel\repository\PerformanceRepository.class
 com\amhotel\repository\CryptoSupport.class
 com\amhotel\model\FinancialSummary.class
+com\amhotel\service\ThemePreferenceService$Theme.class
 com\amhotel\model\StaffMember.class
 com\amhotel\repository\PerformanceRepository$Event.class
 com\amhotel\service\PerformanceService.class
+com\amhotel\repository\ApplicationLogRepository.class
+com\amhotel\repository\ThemePreferenceRepository.class
 com\amhotel\view\DeveloperConsoleView.class
 com\amhotel\repository\EncryptedHotelRepository.class
 com\amhotel\model\StandardRoom.class

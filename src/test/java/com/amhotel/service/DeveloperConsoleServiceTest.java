@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -83,5 +84,20 @@ class DeveloperConsoleServiceTest {
         assertTrue(auditLog.contains("newpword, pending passcode"));
         assertTrue(auditLog.contains("newpword, proceeded"));
         assertFalse(auditLog.contains("Another-Dev-Pass-58"));
+    }
+
+    @Test
+    void statusCommandReturnsApplicationStatusAndIsAudited() throws Exception {
+        Path consoleDirectory = temporaryDirectory.resolve("console");
+        ArrayList<String> applicationAudit = new ArrayList<>();
+        DeveloperConsoleService service = new DeveloperConsoleService(new ConsoleRepository(consoleDirectory),
+                () -> "frontdesk", () -> null, () -> false, () -> false, () -> { },
+                () -> "Rooms available: 42",
+                (action, details) -> applicationAudit.add(action + ": " + details));
+
+        assertTrue(service.execute("status").output().contains("Rooms available: 42"));
+        assertTrue(Files.readString(consoleDirectory.resolve("AMHM Console Log - [1].txt"))
+                .contains("status, proceeded, frontdesk"));
+        assertTrue(applicationAudit.contains("DEVELOPER_CONSOLE: status => proceeded"));
     }
 }

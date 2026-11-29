@@ -1,0 +1,144 @@
+.dashboard-root {
+    -fx-background-color: #f3f5f8;
+}
+
+.dashboard-root .dashboard-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #17324d;
+}
+
+.dashboard-root .dashboard-subtitle {
+    -fx-text-fill: #526579;
+}
+
+.dashboard-root .dashboard-emphasis,
+.dashboard-root .dashboard-summary {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #17324d;
+}
+
+.dashboard-root .dashboard-tier-heading {
+    -fx-font-weight: bold;
+    -fx-text-fill: #17324d;
+    -fx-padding: 7 0 2 0;
+}
+
+.dashboard-root .dashboard-card {
+    -fx-background-color: white;
+    -fx-background-radius: 8px;
+    -fx-border-color: #d7e0e8;
+    -fx-border-radius: 8px;
+}
+
+.dashboard-root .dashboard-card-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #17324d;
+}
+
+.dashboard-root .primary-button {
+    -fx-background-color: #17324d;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.dashboard-root.theme-dark {
+    -fx-background-color: #171d26;
+}
+
+.dashboard-root.theme-dark .label {
+    -fx-text-fill: #e7edf5;
+}
+
+.dashboard-root.theme-dark .dashboard-title,
+.dashboard-root.theme-dark .dashboard-emphasis,
+.dashboard-root.theme-dark .dashboard-summary,
+.dashboard-root.theme-dark .dashboard-tier-heading,
+.dashboard-root.theme-dark .dashboard-card-title {
+    -fx-text-fill: #cbdcf0;
+}
+
+.dashboard-root.theme-dark .dashboard-subtitle {
+    -fx-text-fill: #b7c5d6;
+}
+
+.dashboard-root.theme-dark .dashboard-card,
+.dashboard-root.theme-dark .tab-pane,
+.dashboard-root.theme-dark .tab-content-area,
+.dashboard-root.theme-dark .scroll-pane,
+.dashboard-root.theme-dark .scroll-pane > .viewport {
+    -fx-background-color: #222b38;
+    -fx-border-color: #39485c;
+}
+
+.dashboard-root.theme-dark .text-field,
+.dashboard-root.theme-dark .text-area,
+.dashboard-root.theme-dark .combo-box-base,
+.dashboard-root.theme-dark .date-picker,
+.dashboard-root.theme-dark .list-view,
+.dashboard-root.theme-dark .table-view {
+    -fx-background-color: #18212c;
+    -fx-control-inner-background: #18212c;
+    -fx-text-fill: #edf2f8;
+    -fx-prompt-text-fill: #9baabd;
+    -fx-border-color: #53647b;
+}
+
+.dashboard-root.theme-dark .text-area .content {
+    -fx-background-color: #18212c;
+}
+
+.dashboard-root.theme-dark .check-box,
+.dashboard-root.theme-dark .check-box > .box {
+    -fx-text-fill: #e7edf5;
+}
+
+.dashboard-root.theme-dark .tab-pane .tab-header-area,
+.dashboard-root.theme-dark .tab-pane .tab {
+    -fx-background-color: #202a37;
+}
+
+.dashboard-root.theme-dark .tab-pane .tab .tab-label {
+    -fx-text-fill: #dbe5f1;
+}
+
+.dashboard-root.theme-dark .tab-pane .tab:selected {
+    -fx-background-color: #34445a;
+}
+
+.dashboard-root.theme-dark .button {
+    -fx-background-color: #34445a;
+    -fx-text-fill: #f4f7fb;
+    -fx-border-color: #53647b;
+}
+
+.dashboard-root.theme-dark .primary-button {
+    -fx-background-color: #38678f;
+    -fx-text-fill: white;
+}
+
+.dashboard-root.theme-dark .table-view .column-header-background,
+.dashboard-root.theme-dark .table-view .column-header,
+.dashboard-root.theme-dark .table-view .filler {
+    -fx-background-color: #293648;
+}
+
+.dashboard-root.theme-dark .table-view .column-header .label,
+.dashboard-root.theme-dark .table-view .table-cell {
+    -fx-text-fill: #e7edf5;
+}
+
+.dashboard-root.theme-dark .table-row-cell {
+    -fx-background-color: #222b38;
+    -fx-border-color: #39485c;
+}
+
+.dashboard-root.theme-dark .table-row-cell:odd {
+    -fx-background-color: #1d2632;
+}
+
+.dashboard-root.theme-dark .table-row-cell:selected {
+    -fx-background-color: #38678f;
+}

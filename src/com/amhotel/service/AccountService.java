@@ -185,6 +185,23 @@ public final class AccountService {
         }
     }
 
+    public boolean verifyAdministratorCredentials(String username, char[] password) {
+        Session verified = null;
+        try {
+            verified = login(username, password);
+            return verified.getRole() == UserRole.ADMINISTRATOR;
+        } catch (AccountException ex) {
+            return false;
+        } finally {
+            if (verified != null) {
+                verified.close();
+            }
+            if (password != null) {
+                Arrays.fill(password, '\0');
+            }
+        }
+    }
+
     public String getCurrentReferralKey(Session activeSession) {
         if (activeSession == null) {
             return null;

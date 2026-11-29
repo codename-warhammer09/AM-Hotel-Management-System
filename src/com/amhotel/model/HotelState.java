@@ -69,7 +69,18 @@ public final class HotelState implements Serializable {
         if (!Double.isFinite(amount) || amount < 0) {
             throw new IllegalArgumentException("Revenue cannot be negative.");
         }
-        totalRevenue += amount;
+        double updatedRevenue = totalRevenue + amount;
+        if (!Double.isFinite(updatedRevenue)) {
+            throw new IllegalArgumentException("Total revenue must remain a finite amount.");
+        }
+        totalRevenue = updatedRevenue;
+    }
+
+    public void removeRevenue(double amount) {
+        if (!Double.isFinite(amount) || amount < 0 || amount > totalRevenue) {
+            throw new IllegalArgumentException("Revenue adjustment is invalid.");
+        }
+        totalRevenue -= amount;
     }
 
     public double getFixedExpenses() {

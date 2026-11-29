@@ -39,9 +39,10 @@ public final class DeveloperConsoleView extends StackPane {
                 + "-fx-text-fill: #80ff9b;");
         Button close = new Button("Close  [Esc]");
         close.setOnAction(event -> closeConsole());
-        HBox heading = new HBox(title, close);
-        heading.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(title, Priority.ALWAYS);
+        StackPane heading = new StackPane(title, close);
+        StackPane.setAlignment(title, Pos.CENTER_LEFT);
+        StackPane.setAlignment(close, Pos.TOP_RIGHT);
+        heading.setMinHeight(28);
 
         output.setEditable(false);
         output.setWrapText(true);

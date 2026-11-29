@@ -61,4 +61,12 @@ public final class Stay implements Serializable {
         this.checkOutDate = date;
         this.invoice = invoice;
     }
+
+    public void reopenAfterFailedSave(Invoice expectedInvoice) {
+        if (isActive() || invoice != expectedInvoice) {
+            throw new IllegalStateException("This stay cannot be restored after the failed checkout save.");
+        }
+        checkOutDate = null;
+        invoice = null;
+    }
 }

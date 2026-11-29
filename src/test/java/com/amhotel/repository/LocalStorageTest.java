@@ -3,6 +3,7 @@ package com.amhotel.repository;
 import com.amhotel.exception.AccountException;
 import com.amhotel.model.Guest;
 import com.amhotel.model.HotelState;
+import com.amhotel.model.InvoiceLine;
 import com.amhotel.model.RoomStatus;
 import com.amhotel.model.UserRole;
 import com.amhotel.service.AccountService;
@@ -20,6 +21,7 @@ import java.util.Arrays;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LocalStorageTest {
     @TempDir
@@ -37,9 +39,17 @@ class LocalStorageTest {
         assertEquals(firstAdmin.referralKey(), accounts.getCurrentReferralKey(firstAdmin.session()));
         assertFalse(Files.readString(accountFile).contains(firstAdmin.referralKey()));
         HotelState state = new HotelState();
-        new HotelService(state).checkIn("Suite",
+        HotelService hotelService = new HotelService(state);
+        hotelService.checkIn("Suite",
                 new Guest("Nadia Mir", "03004567891", "ID-553311"),
                 LocalDate.of(2026, 11, 25));
+        var completedStay = hotelService.checkIn("Standard",
+                new Guest("Farah Ali", "03001112222", "ID-440011"),
+                LocalDate.of(2026, 11, 25));
+        var preview = hotelService.prepareInvoice(completedStay.getRoomNumber(),
+                LocalDate.of(2026, 11, 26), java.util.List.of(new InvoiceLine("Room service", 1, 230)), 12.5);
+        hotelService.finalizeCheckout(completedStay.getRoomNumber(), LocalDate.of(2026, 11, 26),
+                preview, UserRole.ADMINISTRATOR, null);
         byte[] key = firstAdmin.session().copyDataKey();
         hotelRepository.save(state, key);
         Arrays.fill(key, (byte) 0);
@@ -52,12 +62,24 @@ class LocalStorageTest {
         assertEquals("frontdesk", accounts.getAccountSummaries().get(1).username());
 
         Session signedIn = accounts.login("frontdesk", "FrontDesk-Password-992!".toCharArray());
+        assertFalse(accounts.verifyAdministratorCredentials("frontdesk",
+                "FrontDesk-Password-992!".toCharArray()));
+        assertFalse(accounts.verifyAdministratorCredentials("hoteladmin",
+                "Wrong-Password-742!".toCharArray()));
+        assertTrue(accounts.verifyAdministratorCredentials("hoteladmin",
+                "Admin-Password-742!".toCharArray()));
         byte[] loginKey = signedIn.copyDataKey();
         HotelState restored = hotelRepository.load(loginKey);
 
         assertEquals(RoomStatus.OCCUPIED, restored.getRoom(81).getStatus());
         assertEquals("Nadia Mir", restored.getRoom(81).getCurrentStay().getGuest().getFullName());
-        assertEquals(1, restored.getStayHistory().size());
+        assertEquals(2, restored.getStayHistory().size());
+        var restoredInvoice = restored.getStayHistory().stream()
+                .filter(stay -> stay.getGuest().getFullName().equals("Farah Ali"))
+                .findFirst().orElseThrow().getInvoice();
+        assertEquals(2_230, restoredInvoice.getSubtotal());
+        assertEquals(278.75, restoredInvoice.getDiscountAmount());
+        assertEquals(1_951.25, restoredInvoice.getTotal());
         assertFalse(Files.readString(accountFile).contains("FrontDesk-Password-992!"));
         assertFalse(new String(Files.readAllBytes(stateFile), java.nio.charset.StandardCharsets.ISO_8859_1)
                 .contains("Nadia Mir"));
