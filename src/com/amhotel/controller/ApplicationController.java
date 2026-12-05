@@ -18,6 +18,7 @@ import com.amhotel.view.AuthenticationView;
 import com.amhotel.view.DashboardView;
 import com.amhotel.view.DeveloperConsoleView;
 import com.amhotel.view.ReferralKeyNotice;
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -214,6 +215,8 @@ public final class ApplicationController {
         });
         stage.setScene(scene);
         stage.show();
+        stage.centerOnScreen();
+        Platform.runLater(stage::centerOnScreen);
     }
 
     static boolean isDeveloperConsoleShortcut(KeyEvent event) {

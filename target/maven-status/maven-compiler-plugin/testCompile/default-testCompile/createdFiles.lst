@@ -1,0 +1,8 @@
+com\amhotel\repository\ApplicationLogRepositoryTest.class
+com\amhotel\repository\ConsoleRepositoryTest.class
+com\amhotel\service\DeveloperConsoleServiceTest.class
+com\amhotel\repository\LocalStorageTest.class
+com\amhotel\service\HotelServiceTest.class
+com\amhotel\repository\ThemePreferenceRepositoryTest.class
+com\amhotel\service\PerformanceServiceTest.class
+com\amhotel\controller\ApplicationControllerTest.class
