@@ -22,6 +22,7 @@ com\amhotel\repository\AccountRecord.class
 com\amhotel\service\DeveloperConsoleService.class
 com\amhotel\model\Room.class
 com\amhotel\service\Searchable.class
+com\amhotel\util\BrandingAssets.class
 com\amhotel\service\PerformanceService$PerformanceRow.class
 com\amhotel\repository\PerformanceRepository$Data.class
 com\amhotel\model\Invoice.class
@@ -35,10 +36,12 @@ com\amhotel\service\HotelService.class
 com\amhotel\model\RoomStatus.class
 com\amhotel\model\Person.class
 com\amhotel\repository\AccountRepository.class
+com\amhotel\view\InvoiceFormatter.class
 com\amhotel\model\Department.class
 com\amhotel\exception\AccountException.class
 com\amhotel\service\AccountSummary.class
 com\amhotel\model\Billable.class
+com\amhotel\view\BrandLogo.class
 com\amhotel\repository\PerformanceRepository$Action.class
 com\amhotel\repository\PerformanceRepository.class
 com\amhotel\repository\CryptoSupport.class
@@ -53,5 +56,6 @@ com\amhotel\repository\EncryptedHotelRepository.class
 com\amhotel\model\StandardRoom.class
 com\amhotel\repository\Persistable.class
 com\amhotel\repository\ConsoleRepository.class
+com\amhotel\service\ReportBranding.class
 com\amhotel\repository\CryptoSupport$EncryptedValue.class
 com\amhotel\model\InvoiceLine.class

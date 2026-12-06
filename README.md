@@ -1,6 +1,6 @@
 # AM Hotel Management System
 
-A JavaFX desktop application for the AM Hotel Group, developed as an Object-Oriented Programming Course Semester Project by Arsal Abbas Mirza (013)and Mirza Abdul Rafea (027).
+A JavaFX desktop application for AM Hotel Groups, developed as an Object-Oriented Programming Course Semester Project by Arsal Abbas Mirza (013)and Mirza Abdul Rafea (027).
 
 The system supports room allocation, guest check-in/check-out, itemized invoice finalization and printing, guest lookup and history, staff and finance management, room maintenance, service add-ons, role-based accounts, and encrypted local records.
 
@@ -15,25 +15,25 @@ The project uses Java 25, Maven, and JavaFX 21.
 
 The Maven wrapper downloads the pinned Maven version on its first run, so a separate Maven installation is not needed. `Main` is a plain Java bootstrap that delegates to `HotelApplication`, avoiding the JDK's special module-path check on JavaFX application entry points. For a terminal launch, use `.\mvnw.cmd javafx:run` rather than raw `java` or Code Runner; the JavaFX Maven plugin supplies the required runtime modules.
 
-On the first launch, create the initial administrator account. The application displays a generated referral key after setup; use its copy button before closing that screen. Later accounts need the key, a username, and a password, and can select either the receptionist or administrator role.
+The authentication screen displays the AM Hotel Groups logo for sign-in, registration, and initial setup. On the first launch, create the initial administrator account. The application displays a generated referral key after setup; use its copy button before closing that screen. Later accounts need the key, a username, and a password, and can select either the receptionist or administrator role.
 
 **Referral-key note:** The key is reusable. Anyone who has it can create an account and choose Administrator, so share it only with trusted users. The key is encrypted for later display and remains available through the developer console after signing in. An administrator can generate a replacement from the Finance & Rates tab; that immediately invalidates the old key, and the replacement includes a copy button.
 
 ## Included workflows
 
-- **Front desk:** assign the first available room of the chosen tier, validate guest details, then review and finalize an itemized invoice before checkout. Add or remove custom expenses, apply discounts, and print the finalized invoice. Receptionist discounts above 25% require administrator credentials; administrator discounts are capped at 100%. Same-day checkout has a one-night minimum.
+- **Front desk:** assign the first available room of the chosen tier, validate guest details, then review and finalize an itemized invoice before checkout. Add or remove custom expenses, apply discounts, and print the branded finalized invoice with its stay reference, active user, generation time, and verified approval attribution when applicable. Receptionist discounts above 25% require administrator credentials; administrator discounts are capped at 100%. Same-day checkout has a one-night minimum.
 - **Room matrix:** inspect all 100 rooms and see available, occupied, and maintenance states with vacancy totals. Administrators can move non-occupied rooms into or out of maintenance.
 - **Guest directory:** search saved active and completed stays by partial name or exact ID/passport number.
 - **Staff and finance:** administrators can update department headcounts/salaries, room-tier prices, and fixed/utility costs; payroll and the operating P&L are recalculated from those values.
 - **Add-ons and estimates:** add meal, laundry, or airport-transfer line items to an invoice, or estimate charges for an active guest.
 - **Preferences:** select a light or dark dashboard theme. The preference is saved per local username and restored at sign-in; the developer console keeps its own styling.
-- **User performance:** administrators can view current-week check-ins and completed invoices by account, see receptionists with activity that week, and export the same information as Markdown.
+- **User performance:** administrators can view current-week check-ins and completed invoices by account, see receptionists with activity that week, and export the same information as branded Markdown reports. Reports include the logo and an ASCII brand fallback.
 
 ## Developer console and reports
 
 Press `~` in the application window to open the semi-transparent developer console; `Esc` closes it. The initial developer passcode is the exact, case-sensitive phrase `Swordfish`. After authentication, the available commands are:
 
-- `reset` — asks for confirmation, then removes account, hotel, performance, and dashboard preference records and generated AM reports, and returns to first-time setup. The console logs, application action logs, and developer passcode are kept.
+- `reset` — asks for confirmation, then removes account, hotel, performance, and dashboard preference records and generated AM reports (including the report-directory logo copy), and returns to first-time setup. The console logs, application action logs, and developer passcode are kept.
 - `refkey` — displays the current referral key when it is available; sign in first if the hotel data key needs to be unlocked.
 - `newpword` — sets a replacement developer passcode (at least eight characters), stored as a salted password verifier.
 - `status` — shows the signed-in user and role, room availability counts, and current application action-log file.
@@ -42,7 +42,7 @@ Console incidents are written to `%USERPROFILE%\.am-hotel-management-system-cons
 
 Application actions are recorded separately under `%USERPROFILE%\.am-hotel-management-system\logs`. A new timestamp-named, unlimited text log is created for each application launch and records the active user and significant front-desk and administration actions. Reset preserves these audit logs.
 
-Successful check-ins and completed invoices are counted separately for the account performing each action. Administrators can export a Monday–Sunday performance report to `Documents\AM Reports`. When the application starts in a later month than the last recorded user action, it creates a Markdown report for that last active month, clears its monthly activity data, and shows a notice before sign-in. The report includes account serials, usernames, roles, action counts, period, and generation time.
+Successful check-ins and completed invoices are counted separately for the account performing each action. Administrators can export a Monday–Sunday performance report to `Documents\AM Reports`. When the application starts in a later month than the last recorded user action, it creates a Markdown report for that last active month, clears its monthly activity data, and shows a notice before sign-in. Reports include account serials, usernames, roles, action counts, period, generation time, and the AM Hotel Groups logo; a text-only ASCII header remains visible if the image cannot be rendered. The same shared branding helper is intended for future report generators. Audit logs and account/hotel data are not decorated with branding.
 
 The initial setup uses 50 Standard rooms at Rs. 2,000/night, 30 Deluxe rooms at Rs. 3,500/night, and 20 Luxury Suites at Rs. 5,500/night, along with a configured staff roster and expense defaults. Rooms start vacant so new installations do not contain sample stays.
 
@@ -50,6 +50,7 @@ The initial setup uses 50 Standard rooms at Rs. 2,000/night, 30 Deluxe rooms at 
 
 - `com.amhotel.model` — people, room tiers and state, stays, invoices, staff departments, and financial summaries.
 - `com.amhotel.service` — booking, billing, guest search, account, and role-independent business rules.
+- `com.amhotel.util` — shared logo-resource and ASCII-brand metadata.
 - `com.amhotel.repository` — account metadata and encrypted hotel-state persistence.
 - `com.amhotel.controller` and `com.amhotel.view` — JavaFX navigation and role-aware screens.
 - `com.amhotel.exception` — clear account and persistence failures.

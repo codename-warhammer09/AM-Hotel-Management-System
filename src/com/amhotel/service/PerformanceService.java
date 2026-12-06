@@ -6,6 +6,7 @@ import com.amhotel.repository.PerformanceRepository;
 import com.amhotel.repository.PerformanceRepository.Action;
 import com.amhotel.repository.PerformanceRepository.Data;
 import com.amhotel.repository.PerformanceRepository.Event;
+import com.amhotel.util.BrandingAssets;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -137,13 +138,19 @@ public final class PerformanceService {
         if (!Files.isDirectory(reportsDirectory)) {
             return;
         }
-        try (var files = Files.newDirectoryStream(reportsDirectory)) {
-            for (Path file : files) {
-                String name = file.getFileName().toString();
-                if (Files.isRegularFile(file)
-                        && (WEEKLY_REPORT.matcher(name).matches() || MONTHLY_REPORT.matcher(name).matches())) {
-                    Files.deleteIfExists(file);
+        try {
+            try (var files = Files.newDirectoryStream(reportsDirectory)) {
+                for (Path file : files) {
+                    String name = file.getFileName().toString();
+                    if (Files.isRegularFile(file)
+                            && (WEEKLY_REPORT.matcher(name).matches() || MONTHLY_REPORT.matcher(name).matches())) {
+                        Files.deleteIfExists(file);
+                    }
                 }
+            }
+            Path reportLogo = reportsDirectory.resolve(BrandingAssets.REPORT_LOGO_FILENAME);
+            if (Files.isRegularFile(reportLogo)) {
+                Files.deleteIfExists(reportLogo);
             }
         } catch (IOException ex) {
             throw new PersistenceException("Could not remove the application's generated reports.", ex);
@@ -152,7 +159,8 @@ public final class PerformanceService {
 
     private Path writeReport(String fileName, String title, LocalDate start, LocalDate end,
                              List<PerformanceRow> rows, LocalDateTime generatedAt) {
-        StringBuilder markdown = new StringBuilder("# ").append(title).append("\n\n")
+        StringBuilder markdown = new StringBuilder(ReportBranding.markdownHeader(reportsDirectory))
+                .append("# ").append(title).append("\n\n")
                 .append("- **Report period:** ").append(start).append(" through ")
                 .append(end.minusDays(1)).append("\n")
                 .append("- **Generated:** ").append(DATE_TIME_FORMAT.format(generatedAt)).append(" (local time)\n")

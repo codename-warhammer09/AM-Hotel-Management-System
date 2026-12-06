@@ -2,9 +2,11 @@ package com.amhotel.service;
 
 import com.amhotel.model.UserRole;
 import com.amhotel.repository.PerformanceRepository;
+import com.amhotel.util.BrandingAssets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -14,6 +16,7 @@ import java.time.ZoneOffset;
 import java.time.YearMonth;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,6 +48,13 @@ class PerformanceServiceTest {
         assertEquals(0, rows.get(1).checkIns());
         assertTrue(Files.readString(report).contains("| 1 | hoteladmin | Administrator | 1 | 1 |"));
         assertTrue(Files.readString(report).contains("Report period:** 2026-11-30 through 2026-12-06"));
+        assertTrue(Files.readString(report).contains("![AM Hotel Groups](am-hotel-groups.png)"));
+        assertTrue(Files.readString(report).contains("|     HOTEL GROUPS     |"));
+        Path copiedLogo = report.getParent().resolve("am-hotel-groups.png");
+        assertTrue(Files.exists(copiedLogo));
+        try (InputStream bundledLogo = BrandingAssets.logoResource().openStream()) {
+            assertArrayEquals(bundledLogo.readAllBytes(), Files.readAllBytes(copiedLogo));
+        }
     }
 
     @Test
@@ -93,13 +103,25 @@ class PerformanceServiceTest {
         Files.createDirectories(reports);
         Path weeklyReport = reports.resolve("AM User Performance - Week of 2026-11-30.md");
         Path unrelated = reports.resolve("notes.md");
+        Path brandLogo = reports.resolve("am-hotel-groups.png");
         Files.writeString(weeklyReport, "generated");
         Files.writeString(unrelated, "keep");
+        Files.writeString(brandLogo, "generated logo");
 
         service.deleteGeneratedReports();
 
         assertFalse(Files.exists(weeklyReport));
+        assertFalse(Files.exists(brandLogo));
         assertTrue(Files.exists(unrelated));
+    }
+
+    @Test
+    void markdownReportBrandingFallsBackToAsciiWhenLogoResourceIsUnavailable() {
+        String header = ReportBranding.markdownHeader(temporaryDirectory.resolve("AM Reports"), null);
+
+        assertTrue(header.contains("Logo image unavailable"));
+        assertTrue(header.contains("|          AM          |"));
+        assertFalse(header.contains("![AM Hotel Groups]"));
     }
 
     private PerformanceService service(PerformanceRepository repository, Path documents, String instant) {

@@ -40,9 +40,9 @@ public final class AuthenticationView extends BorderPane {
         title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #17324d;");
         Label subtitle = new Label("A shared desk for the front office and hotel administration");
         subtitle.setStyle("-fx-font-size: 14px; -fx-text-fill: #526579;");
-        VBox heading = new VBox(8, title, subtitle);
+        VBox heading = new VBox(8, BrandLogo.create(270), title, subtitle);
         heading.setAlignment(Pos.CENTER);
-        heading.setPadding(new Insets(0, 0, 28, 0));
+        heading.setPadding(new Insets(0, 0, 20, 0));
         setTop(heading);
 
         if (accounts.isConfigured()) {

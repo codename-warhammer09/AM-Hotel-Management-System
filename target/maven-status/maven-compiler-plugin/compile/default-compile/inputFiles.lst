@@ -37,10 +37,14 @@ E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\service\HotelService.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\service\PerformanceService.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\service\RegistrationResult.java
+E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\service\ReportBranding.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\service\Searchable.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\service\Session.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\service\ThemePreferenceService.java
+E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\util\BrandingAssets.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\view\AuthenticationView.java
+E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\view\BrandLogo.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\view\DashboardView.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\view\DeveloperConsoleView.java
+E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\view\InvoiceFormatter.java
 E:\Programming\Java stuff\OOP Project\AM-Hotel-Management-System\src\com\amhotel\view\ReferralKeyNotice.java

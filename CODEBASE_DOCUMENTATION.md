@@ -908,6 +908,7 @@ The action enum has:
 - `INVOICE_GENERATED`
 
 Activity counts are stored as individual events. A week runs Monday through Sunday. The date range passed internally is start-inclusive/end-exclusive.
+`writeReport` adds the shared AM Hotel Groups Markdown header to weekly and monthly reports. The header uses a relative link to a managed companion PNG and includes an ASCII code-block fallback. Future report writers should call the same helper. Reset deletes only the known weekly/monthly report names and the managed logo copy; unrelated files remain untouched.
 
 Month rollover:
 
@@ -1152,7 +1153,7 @@ The plain Java entry point calls JavaFX `Application.launch`.
 
 ## 12. Authentication view
 
-`AuthenticationView` extends `BorderPane`.
+`AuthenticationView` extends `BorderPane`. Its shared centered header displays the bundled AM Hotel Groups logo above the application title and subtitle; the same branding is shown for sign-in, registration, and initial setup.
 
 Constructor behavior:
 
@@ -1237,9 +1238,9 @@ Checkout:
 
 ### Invoice preview and formatting
 
-The invoice text contains:
+The pre-checkout preview remains explicitly labeled as a preview and contains:
 
-- AM Hotel header
+- A clearly labeled checkout preview without finalized-only user/time/approval metadata
 - Guest name and ID
 - Room number and type
 - Number of nights and dates
@@ -1249,7 +1250,17 @@ The invoice text contains:
 - Optional discount
 - Total due
 
-Printing uses `PrinterJob`, printer dialog, page layout dimensions, a 10-point monospaced text node, and the `wrapInvoiceLines` function.
+After the hotel state is saved successfully, `InvoiceFormatter` creates the finalized document with:
+
+- AM Hotel Groups branding and an invoice reference derived from the stay UUID
+- Guest, room type, check-in/check-out dates, and billed nights
+- Itemized room and add-on charges, subtotal, discount percentage/amount, and total due
+- The signed-in username and generation time in local time
+- The verified approving administrator's username when a receptionist discount above 25% required approval; otherwise an explicit not-required status
+
+The finalized dialog and first printed page display the PNG logo. The ASCII brand mark is used if the image resource cannot be loaded. Generation metadata is captured only after checkout persistence succeeds, so a failed save does not yield a finalized document.
+
+Printing uses `PrinterJob`, the printer dialog, page-layout dimensions, a 10-point monospaced text node, a logo header on page one, reserved first-page space, and the `wrapInvoiceLines` function.
 
 If no printer exists, printing throws a visible `IllegalStateException`.
 
@@ -1541,7 +1552,7 @@ On authentication screen display, `ApplicationController` runs performance month
 - Retains events on or after the Monday of the current week
 - Leaves older events out of subsequent state
 
-The report includes serial, username, role, check-ins, invoices, period, and generation timestamp.
+The report includes the AM Hotel Groups logo, an accessible ASCII fallback, serial, username, role, check-ins, invoices, period, and generation timestamp. The PNG is copied to the report directory so Markdown viewers can resolve its relative image link.
 
 ## 20. Tests
 
@@ -1568,6 +1579,13 @@ Tests:
 - Current-month P&L revenue by checkout date
 - Occupied/maintenance room rules
 - Guest directory partial-name and exact-ID search
+
+### `InvoiceFormatterTest`
+
+- Uses fixed checkout and generation timestamps to verify stable invoice metadata.
+- Verifies the stay UUID reference, active username, guest/room/stay details, itemized charges, subtotal, discount, and total due.
+- Verifies high receptionist discounts require an approval capability and display the authenticated administrator's username.
+- Verifies ordinary checkout explicitly says additional approval was not required.
 
 ### `LocalStorageTest`
 
@@ -1684,7 +1702,14 @@ Tests:
 | `AddOnService.java` | Fixed add-on catalog | Display name, price, invoice line |
 | `DeveloperConsoleService.java` | Console command policy | Authenticate, execute, passcode, logging |
 | `PerformanceService.java` | Activity and Markdown reports | Weekly rows, rollover, report cleanup |
+| `ReportBranding.java` | Markdown logo and text fallback | Copy bundled logo, render accessible brand header |
 | `ThemePreferenceService.java` | Per-user theme API | Get/set theme |
+
+### Shared branding utilities
+
+| File | Main responsibility | Important API |
+|---|---|---|
+| `BrandingAssets.java` | Shared logo resource metadata | Resource URL, ASCII header, report image filename |
 
 ### Repository files
 
@@ -1706,7 +1731,9 @@ Tests:
 | File | Main responsibility | Important API |
 |---|---|---|
 | `AuthenticationView.java` | Setup/login/register UI | Three form builders |
+| `BrandLogo.java` | JavaFX logo/fallback component | Accessible cropped image or ASCII label |
 | `DashboardView.java` | Main role-aware hotel UI | Front desk, invoice, matrix, directory, staff, finance, performance |
+| `InvoiceFormatter.java` | Finalized invoice text | Deterministic invoice document with checkout metadata |
 | `DeveloperConsoleView.java` | In-window terminal | Open/close/submit/authenticate |
 | `ReferralKeyNotice.java` | Referral-key copy dialog | Static `show(...)` |
 
@@ -1715,6 +1742,7 @@ Tests:
 | File | Responsibility |
 |---|---|
 | `src/main/resources/com/amhotel/view/dashboard.css` | Light/dark dashboard CSS |
+| `src/main/resources/com/amhotel/view/brand/AM.png` | Bundled AM Hotel Groups logo used by authentication, invoices, and generated reports |
 | `pom.xml` | Maven dependencies/plugins/compiler/JDK/JavaFX configuration |
 | `README.md` | Short project usage and workflow overview |
 | `mvnw` | Unix-style Maven wrapper |
@@ -1729,9 +1757,10 @@ Tests:
 |---|---|
 | `ApplicationControllerTest.java` | Developer console tilde/physical-key recognition |
 | `HotelServiceTest.java` | Checkout, discounts, rollback, room restrictions, guest search |
+| `InvoiceFormatterTest.java` | Final invoice metadata, amounts, and verified approval presentation |
 | `LocalStorageTest.java` | Account persistence, encryption, login, referral key, tamper detection |
 | `DeveloperConsoleServiceTest.java` | Reset, refkey, passcode change, status, audit |
-| `PerformanceServiceTest.java` | Weekly counts, monthly rollover, active receptionists, report cleanup |
+| `PerformanceServiceTest.java` | Weekly counts, monthly rollover, report logo/fallback, report cleanup |
 | `ConsoleRepositoryTest.java` | Default/replacement passcode and 100-line rollover |
 | `ApplicationLogRepositoryTest.java` | Timestamped unlimited launch logs |
 | `ThemePreferenceRepositoryTest.java` | Per-user themes and light default |
@@ -2615,6 +2644,7 @@ The constructor:
 - Extends `BorderPane`.
 - JavaFX controls used: `Button`, `ComboBox`, `Label`, `PasswordField`, `Tab`, `TabPane`, `TextField`.
 - Layout classes: `BorderPane`, `GridPane`, `VBox`, plus `Insets` and `Pos`.
+- The shared header displays `BrandLogo` above the title/subtitle on sign-in, registration, and first-administrator setup.
 - Java callbacks: `Consumer<Session>` and `Consumer<RegistrationResult>`.
 
 **Fields**
@@ -2828,8 +2858,9 @@ The constructor:
 - Adds list/discount/date listeners that refresh preview.
 - Filters the OK `ActionEvent`.
 - For receptionist >25, calls `requestAdministratorApproval`.
-- Calls `finalizeCheckout`.
+- Calls `finalizeCheckoutWithApproval` with the signed-in role and, when needed, the verified approval capability.
 - Calls save; rollback on save failure.
+- Creates the final invoice text only after save succeeds, using the existing stay UUID, active username, local generation time, and verified approval metadata.
 - Records success activity/audit.
 - Consumes event on validation or approval failure.
 - If checkout completed but later follow-up fails, shows an informational follow-up alert.
@@ -2860,7 +2891,7 @@ The constructor:
 
 **`showFinalizedInvoice(...)`**
 
-- Creates invoice dialog.
+- Creates invoice dialog with the bundled AM Hotel Groups logo and formatted invoice text.
 - Creates print and close button types.
 - Filters print button ActionEvent.
 - Calls `printInvoice`.
@@ -2873,7 +2904,8 @@ The constructor:
 - Shows printer dialog and handles cancel.
 - Calculates characters/line and lines/page from page layout.
 - Wraps text.
-- Creates `Text` nodes in monospaced 10-point font.
+- Adds the logo to the first printable page and reserves space for it.
+- Creates page `VBox` containers with monospaced 10-point `Text` nodes.
 - Calls `printPage` for each page.
 - Calls `endJob`.
 
@@ -2919,7 +2951,7 @@ The constructor:
 
 - `addOnChoices` makes one checkbox per enum value.
 - `selectedAddOns` reads `setUserData(service)` values.
-- `formatInvoice` builds guest invoice text.
+- `formatInvoicePreview` builds pre-checkout text without finalization metadata.
 - `roomColor` switches status and selected theme.
 - `card` builds styled card VBox.
 - `formGrid` builds label/control GridPane.
@@ -2930,6 +2962,33 @@ The constructor:
 - `formatMoney` uses `Locale.ROOT` and two decimals.
 - `information` shows an information alert.
 - `perform` converts runtime exceptions to error alerts.
+
+#### `BrandLogo.java`
+
+- Loads the bundled logo resource and crops its whitespace for JavaFX presentation.
+- Returns a white-backed `ImageView` when the PNG is valid.
+- Returns a styled ASCII `AM / HOTEL GROUPS` label if the resource is missing or invalid.
+- Sets accessible text for the logo component.
+
+#### `InvoiceFormatter.java`
+
+- `format(...)` is a deterministic, JavaFX-independent renderer for finalized checkout invoices.
+- Requires stay, room type, checkout date, invoice, active username/role, and generation timestamp.
+- Rejects a receptionist invoice with a discount above 25% unless it receives an `AdministratorApproval`.
+- Formats an invoice reference from the existing stay UUID; no new invoice counter is persisted.
+- Outputs guest/stay data, itemized charges, subtotal, discount, total due, cashier, local generation time, and approval status/approver.
+- Uses `Locale.ROOT` and fixed date/time formats so output is stable across system locale settings.
+
+#### `BrandingAssets.java`
+
+- Exposes the classpath logo URL and the managed report-directory image name.
+- Provides a plain ASCII logo header shared by text-oriented branding fallbacks.
+
+#### `ReportBranding.java`
+
+- `markdownHeader(reportsDirectory)` copies the bundled PNG to the reports directory and returns a relative Markdown image link plus an ASCII code-block fallback.
+- If the resource cannot be loaded/copied, returns an explicit text-only fallback instead of a broken image link.
+- `PerformanceService.writeReport` uses this helper so weekly, monthly, and future report generators can reuse the same branding.
 
 ### 23.7 Test files
 
@@ -2986,10 +3045,11 @@ All tests use JUnit Jupiter `@Test`, temporary directories, and JDK assertions. 
 
 - Uses fixed `Clock` values with UTC.
 - Sunday and Monday fixtures confirm previous-Sunday action is excluded.
-- Weekly report text verifies Monday/Sunday period and account counts.
+- Weekly report text verifies Monday/Sunday period, account counts, image reference, and ASCII branding; it also checks that the companion logo exists.
 - Rollover test verifies November report and duplicate rollover no-op.
 - Active receptionist test checks positive event requirement.
-- Cleanup test verifies generated regex-name deletion and unrelated file preservation.
+- Cleanup test verifies generated report and managed logo deletion, while preserving unrelated files.
+- Fallback test verifies reports remain branded in ASCII when the image resource is unavailable.
 
 #### `ConsoleRepositoryTest.java`
 
@@ -3071,7 +3131,8 @@ All tests use JUnit Jupiter `@Test`, temporary directories, and JDK assertions. 
 | `%USERPROFILE%\.am-hotel-management-system\logs\...txt` | Plain text | Unlimited application action audit |
 | `%USERPROFILE%\.am-hotel-management-system-console\developer-password.properties` | Java properties, salt/verifier | Developer passcode verifier |
 | `%USERPROFILE%\.am-hotel-management-system-console\AMHM Console Log - [N].txt` | Plain text | 100-line developer-console audit chunks |
-| `%USERPROFILE%\Documents\AM Reports\*.md` | Markdown | Generated weekly/monthly reports |
+| `%USERPROFILE%\Documents\AM Reports\*.md` | Markdown | Generated weekly/monthly reports with relative logo link and ASCII fallback |
+| `%USERPROFILE%\Documents\AM Reports\am-hotel-groups.png` | PNG | Managed companion image copied from the application resource; removed with generated reports |
 
 ## 24. Important invariants and edge cases
 

@@ -329,11 +329,12 @@ public final class DashboardView extends BorderPane {
         pane.getButtonTypes().setAll(finalize, ButtonType.CANCEL);
         Button finalizeButton = (Button) pane.lookupButton(finalize);
         Invoice[] finalizedInvoice = new Invoice[1];
+        String[] finalizedInvoiceText = new String[1];
 
         Runnable refreshPreview = () -> {
             try {
                 Invoice invoice = prepareInvoicePreview(roomNumber, checkOutDate.getValue(), expenses, discount);
-                preview.setText(formatInvoice(stay, checkOutDate.getValue(), invoice));
+                preview.setText(formatInvoicePreview(stay, checkOutDate.getValue(), invoice));
                 validationMessage.setText("");
                 finalizeButton.setDisable(false);
             } catch (RuntimeException ex) {
@@ -372,6 +373,9 @@ public final class DashboardView extends BorderPane {
                     }
                     throw saveFailure;
                 }
+                finalizedInvoiceText[0] = InvoiceFormatter.format(stay,
+                        hotel.getRoom(roomNumber).getRoomType(), checkOutDate.getValue(), invoice,
+                        session.getUsername(), LocalDateTime.now(), session.getRole(), approval);
                 finalizedInvoice[0] = invoice;
                 recordSuccessfulActivity(Action.INVOICE_GENERATED, "CHECKOUT_FINALIZED",
                         "Room " + roomNumber + ", subtotal Rs. "
@@ -391,7 +395,7 @@ public final class DashboardView extends BorderPane {
         });
         dialog.setResultConverter(button -> button == finalize ? finalizedInvoice[0] : null);
         dialog.showAndWait().ifPresent(invoice -> {
-            invoiceOutput.setText(formatInvoice(stay, checkOutDate.getValue(), invoice));
+            invoiceOutput.setText(finalizedInvoiceText[0]);
             roomNumberField.clear();
             addOnChoices.getChildren().stream().filter(CheckBox.class::isInstance)
                     .map(CheckBox.class::cast).forEach(checkBox -> checkBox.setSelected(false));
@@ -399,7 +403,7 @@ public final class DashboardView extends BorderPane {
             refreshGuestTable(hotel.getStayHistory());
             refreshFinance();
             refreshUserPerformance();
-            showFinalizedInvoice(formatInvoice(stay, checkOutDate.getValue(), invoice));
+            showFinalizedInvoice(finalizedInvoiceText[0]);
         });
     }
 
@@ -475,7 +479,11 @@ public final class DashboardView extends BorderPane {
         content.setWrapText(true);
         content.setPrefColumnCount(72);
         content.setPrefRowCount(22);
-        dialog.getDialogPane().setContent(content);
+        content.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+        VBox brandedContent = new VBox(12, BrandLogo.create(230), content);
+        brandedContent.setAlignment(Pos.TOP_CENTER);
+        dialog.getDialogPane().setContent(brandedContent);
+        dialog.getDialogPane().setPrefWidth(720);
         ButtonType print = new ButtonType("Print invoice", ButtonBar.ButtonData.OTHER);
         dialog.getDialogPane().getButtonTypes().setAll(print, ButtonType.CLOSE);
         Button printButton = (Button) dialog.getDialogPane().lookupButton(print);
@@ -502,16 +510,30 @@ public final class DashboardView extends BorderPane {
         PageLayout layout = job.getJobSettings().getPageLayout();
         int charactersPerLine = Math.max(24, (int) (layout.getPrintableWidth() / 6.2));
         int linesPerPage = Math.max(1, (int) (layout.getPrintableHeight() / 14) - 2);
+        int firstPageLines = Math.max(1, linesPerPage - 8);
         List<String> lines = wrapInvoiceLines(invoiceText, charactersPerLine);
-        for (int start = 0; start < lines.size(); start += linesPerPage) {
-            int end = Math.min(lines.size(), start + linesPerPage);
-            Text page = new Text(String.join(System.lineSeparator(), lines.subList(start, end)));
-            page.setFont(Font.font("Monospaced", 10));
-            page.setWrappingWidth(layout.getPrintableWidth());
+        int start = 0;
+        boolean firstPage = true;
+        while (start < lines.size()) {
+            int pageLines = firstPage ? firstPageLines : linesPerPage;
+            int end = Math.min(lines.size(), start + pageLines);
+            VBox page = new VBox(8);
+            page.setPrefWidth(layout.getPrintableWidth());
+            if (firstPage) {
+                HBox logoHeader = new HBox(BrandLogo.create(150));
+                logoHeader.setAlignment(Pos.CENTER);
+                page.getChildren().add(logoHeader);
+            }
+            Text pageText = new Text(String.join(System.lineSeparator(), lines.subList(start, end)));
+            pageText.setFont(Font.font("Monospaced", 10));
+            pageText.setWrappingWidth(layout.getPrintableWidth());
+            page.getChildren().add(pageText);
             if (!job.printPage(page)) {
                 job.cancelJob();
                 throw new IllegalStateException("The invoice could not be sent to the printer.");
             }
+            start = end;
+            firstPage = false;
         }
         if (!job.endJob()) {
             throw new IllegalStateException("The invoice could not be sent to the printer.");
@@ -925,8 +947,8 @@ public final class DashboardView extends BorderPane {
         }
     }
 
-    private String formatInvoice(Stay stay, LocalDate checkOutDate, Invoice invoice) {
-        StringBuilder result = new StringBuilder("AM HOTEL GROUP — GUEST INVOICE\n")
+    private String formatInvoicePreview(Stay stay, LocalDate checkOutDate, Invoice invoice) {
+        StringBuilder result = new StringBuilder("CHECKOUT INVOICE PREVIEW\n")
                 .append("----------------------------------------------\n")
                 .append("Guest: ").append(stay.getGuest().getFullName()).append('\n')
                 .append("ID / passport: ").append(stay.getGuest().getIdentificationNumber()).append('\n')
