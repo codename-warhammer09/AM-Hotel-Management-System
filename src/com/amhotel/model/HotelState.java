@@ -54,7 +54,14 @@ public final class HotelState implements Serializable {
     }
 
     public void addStay(Stay stay) {
+        if (stay == null) {
+            throw new IllegalArgumentException("A stay is required.");
+        }
         stayHistory.add(stay);
+    }
+
+    public boolean removeStay(Stay stay) {
+        return stay != null && stayHistory.remove(stay);
     }
 
     public Map<Department, StaffDepartment> getDepartments() {

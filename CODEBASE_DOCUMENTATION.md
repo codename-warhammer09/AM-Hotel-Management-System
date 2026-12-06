@@ -129,7 +129,7 @@ The `target/` directory is generated build output and is not source code. It con
 
 ### `Person`
 
-`Person` is an abstract serializable base class shared by guests and staff.
+`Person` is an abstract serializable base class currently used by `Guest`.
 
 Fields:
 
@@ -165,20 +165,7 @@ Method:
 
 - `getContactNumber()`
 
-### `StaffMember`
-
-`StaffMember` extends `Person` and stores a `Department`.
-
-Constructor behavior:
-
-- The staff name and employee ID are handled by `Person`.
-- A null department is rejected.
-
-Method:
-
-- `getDepartment()`
-
-`StaffMember` is not the source of live payroll totals. `StaffDepartment` is the actual mutable roster record used by hotel finance.
+The application does not maintain individual employee records. Staffing is represented by department-level totals in `StaffDepartment`; the unused `StaffMember` model has been removed.
 
 ### `Department`
 
@@ -301,6 +288,7 @@ Methods:
 - `getRoom(int)` — validates 1–100 and returns the matching slot
 - `getStayHistory()` — unmodifiable list
 - `addStay(Stay)` — appends a stay
+- `removeStay(Stay)` — removes the exact stay object, used to roll back failed check-in persistence
 - `getDepartments()` — unmodifiable department map
 - `getTotalRevenue()`
 - `addRevenue(amount)` — rejects negative/non-finite and overflow to a non-finite total
@@ -414,6 +402,7 @@ It calculates:
 - Net income
 
 Net income is `grossRevenue - totalExpenses`. The UI distinguishes zero/positive surplus from a negative deficit.
+For dashboard P&L, gross revenue is restricted to invoices whose completed stay has a checkout date in the selected month. Payroll, fixed expenses, and utilities are monthly values. The separate `HotelState.totalRevenue` remains the cumulative ledger and is not used as monthly P&L revenue.
 
 ### `UserRole`
 
@@ -535,7 +524,7 @@ The registry stores the account list and referral-key fields:
 
 `findAccount(username)` is case-insensitive.
 
-`withAccount(account)` creates an updated registry with the extra account.
+`withAccount(account)` creates an updated registry with the extra account while preserving both encrypted referral-display fields.
 
 `withReferralKey(...)` creates an updated registry with a new referral salt/verifier/wrapped key and optional display encryption fields.
 
@@ -553,7 +542,7 @@ It stores:
 
 ### Administrator credential verification
 
-The higher-discount flow calls `verifyAdministratorCredentials(username, password)`.
+The higher-discount flow calls `authenticateAdministrator(username, password)`.
 
 It:
 
@@ -561,9 +550,11 @@ It:
 - Checks that the resulting role is administrator
 - Closes the temporary session
 - Clears the supplied password characters
-- Returns false for `AccountException`
+- Returns an `AdministratorApproval` capability for an administrator, or `null` for rejected credentials/roles
 
-The username being approved is stored in the invoice audit/details text, but the code does not use it to verify a separate approval certificate. The verification itself is a live login check.
+The approval object's constructor is private, so callers cannot create one by supplying an arbitrary administrator username. `HotelService.finalizeCheckoutWithApproval` requires that object for a receptionist's discount above 25%. The legacy `finalizeCheckout(..., String)` signature remains for source compatibility, but a nonblank string is no longer treated as proof of approval. `verifyAdministratorCredentials(...)` also remains as a boolean compatibility method.
+
+The verified username is available on the approval object and is included in audit details. The object represents a successful live login check; it is not a cryptographic signature or a persistent approval record.
 
 ## 6. Referral keys
 
@@ -757,9 +748,11 @@ Primary methods:
 - `isConfigured()` — whether the account file exists
 - `rotateReferralKey(Session)` — administrator-only key replacement
 - `createFirstAdministrator(...)`
+- `rollbackFirstAdministrator(Session)` — removes the sole matching initial admin record after first hotel-state initialization fails
 - `register(...)`
 - `login(...)`
 - `verifyAdministratorCredentials(...)`
+- `authenticateAdministrator(...)` — returns an approval capability after successful administrator authentication
 - `getCurrentReferralKey(Session)`
 - `getAccountSummaries()`
 - `validateCredentials(...)`
@@ -774,14 +767,18 @@ It never stores plain-text passwords.
 Primary methods:
 
 - `checkIn(preferredType, guest, checkInDate)`
+- `rollbackCheckIn(stay)` — removes an active check-in from its room and stay history
 - `prepareInvoice(roomNumber, checkoutDate, addOns, discount)`
 - `finalizeCheckout(...)`
+- `finalizeCheckoutWithApproval(...)` — requires a typed administrator approval capability
+- `persistOrRollback(persist, rollback)` — invokes rollback if persistence fails
 - `rollbackCheckout(...)`
 - `estimateInvoice(...)`
 - `setRoomInMaintenance(...)`
 - `setRateForType(...)`
 - `updateDepartment(...)`
-- `getFinancialSummary()`
+- `getFinancialSummary()` — uses the current calendar month
+- `getFinancialSummary(YearMonth)` — calculates revenue from invoice checkout dates within that month
 - `getVacancyCounts()`
 
 `billedNights(...)` uses `ChronoUnit.DAYS.between`. It always clamps to at least 1, so same-day checkout bills one night.
@@ -797,18 +794,21 @@ Check-in rules:
 Checkout rules:
 
 - Check-out cannot precede check-in.
-- Receptionist discounts above 25% require an approving administrator username.
+- Receptionist discounts above 25% require an `AdministratorApproval` capability issued after administrator authentication.
 - Administrator discounts are structurally limited to 100% by `Invoice`.
 - The preview is compared against the checkout's current nights and room charges.
 - Checkout completes the stay, frees the room, and adds the final total to revenue.
 
 Rollback rules:
 
+- Failed check-in persistence calls `rollbackCheckIn`, returning the room to available and removing the active stay from history.
 - Restores the stay if it is active and has no active room stay.
 - Rechecks that the room is currently empty.
 - Reopens the stay and removes its invoice object.
 - Reoccupies the room.
 - Removes the invoice total from revenue.
+
+`persistOrRollback` rethrows the persistence error after a successful rollback. If rollback also fails, it reports both failures by attaching the rollback failure as suppressed and throws an explicit in-memory-consistency error.
 
 ### `GuestDirectoryService`
 
@@ -899,7 +899,6 @@ Primary methods:
 - `generateWeeklyReport(...)`
 - `processMonthRollover(...)`
 - `deleteGeneratedReports()`
-- Private `reportRows(...)`
 - Private `writeReport(...)`
 - Private `weekStart(...)`
 
@@ -1190,7 +1189,7 @@ Constructor dependencies:
 - Performance activity callback
 - Performance service
 - Account-summary supplier
-- Administrator credential predicate
+- Administrator authentication callback returning an approval capability
 - Audit callback
 - Theme preference service
 
@@ -1564,6 +1563,9 @@ Tests:
 - Custom invoice lines and receptionist approval requirement
 - 100% administrator discount
 - Checkout rollback
+- Administrator approval capability provenance
+- Check-in rollback after failed persistence
+- Current-month P&L revenue by checkout date
 - Occupied/maintenance room rules
 - Guest directory partial-name and exact-ID search
 
@@ -1573,6 +1575,9 @@ Tests a complete persistence/account cycle:
 
 - First administrator setup
 - Referral-key display security
+- Referral display survives adding another account
+- Failed initial hotel setup can remove its sole initial administrator and be retried
+- Invalid account count is reported as a persistence failure
 - Hotel state save
 - Second account registration
 - Second login
@@ -1648,9 +1653,8 @@ Tests:
 
 | File | Main responsibility | Important API |
 |---|---|---|
-| `Person.java` | Shared guest/staff identity | Name and identification validation/getters |
+| `Person.java` | Shared guest identity base class | Name and identification validation/getters |
 | `Guest.java` | Guest domain object | Contact getter |
-| `StaffMember.java` | Staff identity | Department getter |
 | `Department.java` | Department definitions | Display/default count/default salary |
 | `StaffDepartment.java` | Mutable roster metrics | Headcount, salary, payroll |
 | `Room.java` | Shared room behavior | Status, nightly rate, check-in/out, maintenance |
@@ -1818,7 +1822,7 @@ The constructor:
 - Copies the setup session's data key.
 - Saves the initial hotel state through `EncryptedHotelRepository`.
 - Clears the copied key in `finally`.
-- If saving fails, closes the setup session and shows an initialization error.
+- If saving fails, asks `AccountService.rollbackFirstAdministrator(...)` to remove the newly created sole admin registry, closes the setup session, and explains whether setup can be retried or manual repair is required.
 - Saves the plaintext referral key in `latestReferralKey`.
 - Shows `ReferralKeyNotice`.
 - Calls `openDashboard(...)` to enter the application.
@@ -1966,13 +1970,6 @@ The constructor:
 - Rejects blank contact number.
 - Trims contact number.
 - `getContactNumber()` returns the saved value.
-
-#### `StaffMember.java`
-
-- Final class extends `Person`.
-- The inherited identification field functions as the employee ID.
-- Constructor rejects null department.
-- `getDepartment()` exposes the saved department enum.
 
 #### `Department.java`
 
@@ -2144,6 +2141,12 @@ The constructor:
 - Returns `RegistrationResult` with a session and plaintext key.
 - Clears every temporary byte/char array in `finally`.
 
+**`rollbackFirstAdministrator(Session)`**
+
+- Only accepts an administrator setup session and a registry containing exactly one administrator with the same username.
+- Deletes the account registry only after those checks pass, preventing cleanup from removing a registry that has since changed or gained another account.
+- Used when first hotel-state initialization fails, so the user can retry setup without leaving a registered-but-unusable initial account.
+
 **`register(...)`**
 
 - Validates username, password, and role.
@@ -2174,6 +2177,13 @@ The constructor:
 - Closes the temporary session.
 - Clears password chars.
 - Converts any `AccountException` to `false`.
+
+**`authenticateAdministrator(...)`**
+
+- Uses the same login and role check but returns an `AdministratorApproval` capability on success.
+- The nested capability has a private constructor, so the UI cannot fabricate approval from a username or role string.
+- Closes the temporary session and clears the supplied password characters in all cases.
+- Returns `null` for rejected credentials or a non-administrator account.
 
 **`getCurrentReferralKey(Session)`**
 
@@ -2215,6 +2225,12 @@ The constructor:
 - Appends the stay to `HotelState`.
 - Throws only unchecked `IllegalArgumentException`/`IllegalStateException`.
 
+**`rollbackCheckIn(...)`**
+
+- Requires the supplied active stay to be the exact stay currently occupying its room.
+- Checks the room out, then removes that stay object from hotel history.
+- If removal fails, restores the room occupancy before reporting the inconsistency.
+
 **`prepareInvoice(...)`**
 
 - Fetches room and current stay.
@@ -2225,11 +2241,22 @@ The constructor:
 
 **`finalizeCheckout(...)`**
 
-- Validates room, stay, date, invoice, and role.
-- Receptionist discount >25 rejects without approval text.
+- Preserves the original `String approvingAdministrator` signature for source compatibility, but does not treat the string as authorization.
+- Delegates to `finalizeCheckoutWithApproval(...)` without an approval capability, so a receptionist cannot use this legacy overload to authorize a discount above 25%.
+
+**`finalizeCheckoutWithApproval(...)`**
+
+- Validates the room, active stay, date, invoice, and signed-in role.
+- A receptionist discount above 25% requires a non-null `AdministratorApproval` created by `AccountService.authenticateAdministrator(...)`.
 - Recalculates room charges and verifies the preview object exactly matches nights and room charges using `Double.compare`.
 - Calls `Stay.complete`, `Room.checkOut`, and `HotelState.addRevenue`.
 - Returns the same invoice object.
+
+**`persistOrRollback(...)`**
+
+- Runs the persistence callback after the in-memory operation.
+- On a runtime persistence failure, runs the paired rollback callback and rethrows the original failure.
+- If rollback also fails, attaches that failure as suppressed and throws an explicit in-memory-consistency exception.
 
 **`rollbackCheckout(...)`**
 
@@ -2255,7 +2282,9 @@ The constructor:
 - `setRoomInMaintenance` calls `markForMaintenance` or `markAvailable`.
 - `setRateForType` updates every room of matching tier.
 - `updateDepartment` updates optional headcount and monthly salary fields.
-- `getFinancialSummary` builds payroll `EnumMap`.
+- `getFinancialSummary()` delegates to `getFinancialSummary(YearMonth.now())`.
+- The `YearMonth` overload sums totals for completed stays checked out within the requested month, then combines that revenue with current monthly payroll/fixed/utility costs.
+- The cumulative `HotelState.totalRevenue` remains maintained for the running ledger but does not feed monthly P&L.
 - `getVacancyCounts` returns three values in Standard/Deluxe/Suite order.
 - `matchesType` handles `"suite"` and suite display name.
 
@@ -2342,7 +2371,7 @@ The constructor:
 - Two constructors exist: one legacy/no-display pair and one complete registry.
 - `getAccounts()` uses `List.copyOf`.
 - `findAccount` performs `equalsIgnoreCase`.
-- `withAccount` appends and returns a new immutable-style registry.
+- `withAccount` appends and returns a new immutable-style registry while carrying over optional referral display IV/ciphertext.
 - `withReferralKey` overloads replace referral fields.
 - The display-key overload also replaces IV/ciphertext.
 - `cloneOrNull` makes missing display values remain null.
@@ -2731,11 +2760,11 @@ The constructor:
 - JavaFX data wrapper: `ReadOnlyStringWrapper`.
 - Java time: `LocalDate`, `LocalDateTime`, `DayOfWeek`, `TemporalAdjusters`, `DateTimeFormatter`.
 - Java collections: `ArrayList`, `EnumMap`, `Locale`, `Map`.
-- Java functions: `Consumer`, `Supplier`, `BiConsumer`, `BiPredicate`.
+- Java functions: `Consumer`, `Supplier`, `BiConsumer`, `BiFunction`.
 
 **Fields**
 
-- Final callback and service fields for save, logout, key rotation, activity, performance, account summaries, administrator verification, audit, and theme.
+- Final callback and service fields for save, logout, key rotation, activity, performance, account summaries, administrator authentication, audit, and theme.
 - Final hotel service and guest directory.
 - Persistent UI fields for room matrix, invoice text, guest table, finance, room-type/rate fields, and staff maps.
 - Performance table fields are nullable until administrator tab construction.
@@ -2824,9 +2853,9 @@ The constructor:
 - Creates credentials dialog.
 - Filters approval ActionEvent.
 - Converts password to char array.
-- Calls account credential predicate.
-- Rejects wrong credentials and consumes event.
-- Stores approved username.
+- Calls the administrator-authentication callback, which verifies the credentials and returns a typed approval capability.
+- Rejects invalid credentials or a non-administrator account and consumes the event.
+- Returns the capability to checkout; the administrator username is used in audit details, not as the authorization proof itself.
 - Clears password field and char array.
 
 **`showFinalizedInvoice(...)`**
@@ -2922,7 +2951,8 @@ All tests use JUnit Jupiter `@Test`, temporary directories, and JDK assertions. 
 - It verifies one-night billing and completed stay.
 - Invoice preview test verifies two-night room charges plus custom expense.
 - It verifies a receptionist discount over 25% fails without approval.
-- It also verifies approved 30% discount and running revenue.
+- It verifies a fabricated approving username is insufficient, then verifies a 30% discount with a real `AdministratorApproval`.
+- It checks persistence failure rolls back a check-in and confirms current-month revenue is calculated from invoice checkout dates.
 - Full-discount test verifies 100% discount remains zero, not negative.
 - Rollback test calls `finalizeCheckout` then `rollbackCheckout`.
 - Room restriction test checks duplicate identification and occupied/maintenance rules.
@@ -3045,28 +3075,6 @@ All tests use JUnit Jupiter `@Test`, temporary directories, and JDK assertions. 
 
 ## 24. Important invariants and edge cases
 
-- Hotel inventory always must contain exactly 100 rooms.
-- Room numbers 1–100 must correspond to list positions 0–99.
-- Room 1–50 are Standard.
-- Room 51–80 are Deluxe.
-- Room 81–100 are Luxury Suites.
-- A suite matches input `"suite"` and `"Luxury Suite"` in `HotelService`.
-- An occupied room cannot be double-booked or moved to maintenance.
-- A guest identification may only have one active stay.
-- Same-day checkout always charges at least one night.
-- Check-out cannot be before check-in.
-- Invoice preview and final checkout must match in nights and room charges.
-- A receptionist needs live administrator credential verification above 25% discount.
-- Invoice discount is structurally capped at 100%.
-- Discounted total never becomes negative.
-- Saving a hotel state is expected to be atomic.
-- A failed checkout save restores the in-memory stay and revenue.
-- User performance is Monday–Sunday.
-- Month rollover retains only events from the current week after reporting.
-- Reset preserves application/console audit trails and developer passcode.
-- Account passwords and referral display values should not appear in properties/logs.
-- Hotel guest text should not appear in plaintext in the AES-GCM binary envelope.
-- Java deserialization is restricted to expected model and container types.
 - Account registry account count is restricted to 10,000.
 - Event count is restricted to 1,000,000.
 - Hotel file size is restricted to 20 MB.
@@ -3083,11 +3091,14 @@ All tests use JUnit Jupiter `@Test`, temporary directories, and JDK assertions. 
 - Same-day checkout always charges at least one night.
 - Check-out cannot be before check-in.
 - Invoice preview and final checkout must match in nights and room charges.
-- A receptionist needs live administrator credential verification above 25% discount.
+- A receptionist needs a live `AdministratorApproval` capability above 25% discount.
 - Invoice discount is structurally capped at 100%.
 - Discounted total never becomes negative.
 - Saving a hotel state is expected to be atomic.
+- Failed check-in persistence removes the in-memory stay and reopens its room.
 - A failed checkout save restores the in-memory stay and revenue.
+- Dashboard P&L revenue is scoped to the selected checkout month; cumulative revenue remains a separate ledger.
+- Failed initial hotel-state creation attempts to delete the matching sole initial administrator so setup can be retried.
 - User performance is Monday–Sunday.
 - Month rollover retains only events from the current week after reporting.
 - Reset preserves application/console audit trails and developer passcode.

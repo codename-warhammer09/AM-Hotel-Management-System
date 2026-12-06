@@ -29,6 +29,7 @@ com\amhotel\service\RegistrationResult.class
 com\amhotel\service\AccountService.class
 com\amhotel\Main.class
 com\amhotel\repository\AccountRegistry.class
+com\amhotel\service\AccountService$AdministratorApproval.class
 com\amhotel\view\AuthenticationView.class
 com\amhotel\service\HotelService.class
 com\amhotel\model\RoomStatus.class
@@ -43,7 +44,6 @@ com\amhotel\repository\PerformanceRepository.class
 com\amhotel\repository\CryptoSupport.class
 com\amhotel\model\FinancialSummary.class
 com\amhotel\service\ThemePreferenceService$Theme.class
-com\amhotel\model\StaffMember.class
 com\amhotel\repository\PerformanceRepository$Event.class
 com\amhotel\service\PerformanceService.class
 com\amhotel\repository\ApplicationLogRepository.class

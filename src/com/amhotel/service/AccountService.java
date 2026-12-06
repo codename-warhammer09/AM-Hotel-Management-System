@@ -100,6 +100,22 @@ public final class AccountService {
         }
     }
 
+    public void rollbackFirstAdministrator(Session setupSession) {
+        if (setupSession == null || setupSession.getRole() != UserRole.ADMINISTRATOR) {
+            throw new AccountException("The initial administrator setup cannot be rolled back.");
+        }
+        AccountRegistry registry = repository.load();
+        if (registry == null || registry.getAccounts().size() != 1) {
+            throw new AccountException("The account registry changed; it was not removed.");
+        }
+        AccountRecord onlyAccount = registry.getAccounts().get(0);
+        if (onlyAccount.getRole() != UserRole.ADMINISTRATOR
+                || !onlyAccount.getUsername().equalsIgnoreCase(setupSession.getUsername())) {
+            throw new AccountException("The account registry does not match the initial setup session.");
+        }
+        repository.delete();
+    }
+
     public Session register(String username, char[] password, String referralKey, UserRole role) {
         validateCredentials(username, password);
         if (role == null) {
@@ -186,12 +202,17 @@ public final class AccountService {
     }
 
     public boolean verifyAdministratorCredentials(String username, char[] password) {
+        return authenticateAdministrator(username, password) != null;
+    }
+
+    public AdministratorApproval authenticateAdministrator(String username, char[] password) {
         Session verified = null;
         try {
             verified = login(username, password);
-            return verified.getRole() == UserRole.ADMINISTRATOR;
+            return verified.getRole() == UserRole.ADMINISTRATOR
+                    ? new AdministratorApproval(verified.getUsername()) : null;
         } catch (AccountException ex) {
-            return false;
+            return null;
         } finally {
             if (verified != null) {
                 verified.close();
@@ -199,6 +220,18 @@ public final class AccountService {
             if (password != null) {
                 Arrays.fill(password, '\0');
             }
+        }
+    }
+
+    public static final class AdministratorApproval {
+        private final String username;
+
+        private AdministratorApproval(String username) {
+            this.username = username;
+        }
+
+        public String getUsername() {
+            return username;
         }
     }
 

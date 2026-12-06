@@ -105,9 +105,17 @@ public final class ApplicationController {
         try {
             hotelRepository.save(initialState, key);
         } catch (RuntimeException ex) {
+            String message = "Could not initialize the encrypted hotel file. The initial account was removed; "
+                    + "you can retry first-time setup.";
+            try {
+                accountService.rollbackFirstAdministrator(result.session());
+            } catch (RuntimeException rollbackFailure) {
+                ex.addSuppressed(rollbackFailure);
+                message = "Could not initialize the encrypted hotel file, and the initial account could not be "
+                        + "removed. Manual repair is required before setup can be retried.";
+            }
             result.session().close();
-            showError("The administrator account was created, but the encrypted hotel file could not be initialized. "
-                    + "The setup error must be fixed before signing in.", ex);
+            showError(message, ex);
             return;
         } finally {
             Arrays.fill(key, (byte) 0);
@@ -142,7 +150,7 @@ public final class ApplicationController {
     private void openDashboard(Session activeSession, HotelState state) {
         DashboardView view = new DashboardView(state, activeSession, this::saveHotel, this::logOut,
                 this::rotateReferralKey, this::recordActivity, performanceService,
-                accountService::getAccountSummaries, accountService::verifyAdministratorCredentials,
+                accountService::getAccountSummaries, accountService::authenticateAdministrator,
                 this::recordAudit, themePreferences);
         applicationLog.appendAction(activeSession.getUsername(), "USER_SIGNED_IN",
                 "Role " + activeSession.getRole().name());

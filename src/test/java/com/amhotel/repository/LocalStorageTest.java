@@ -57,6 +57,7 @@ class LocalStorageTest {
         char[] newPassword = "FrontDesk-Password-992!".toCharArray();
         Session receptionist = accounts.register("frontdesk", newPassword,
                 firstAdmin.referralKey(), UserRole.RECEPTIONIST);
+        assertEquals(firstAdmin.referralKey(), accounts.getCurrentReferralKey(firstAdmin.session()));
         receptionist.close();
         assertEquals(2, accounts.getAccountSummaries().get(1).serialNumber());
         assertEquals("frontdesk", accounts.getAccountSummaries().get(1).username());
@@ -105,5 +106,31 @@ class LocalStorageTest {
         firstAdmin.session().close();
         signedIn.close();
         laterAdministrator.close();
+    }
+
+    @Test
+    void failedInitialHotelSetupCanRemoveOnlyItsOwnAdministratorRegistry() {
+        Path accountFile = temporaryDirectory.resolve("accounts.properties");
+        AccountService accounts = new AccountService(new AccountRepository(accountFile));
+        RegistrationResult firstAdmin = accounts.createFirstAdministrator(
+                "hoteladmin", "Admin-Password-742!".toCharArray());
+
+        accounts.rollbackFirstAdministrator(firstAdmin.session());
+
+        assertFalse(accounts.isConfigured());
+        firstAdmin.session().close();
+        RegistrationResult retry = accounts.createFirstAdministrator(
+                "hoteladmin", "Admin-Password-742!".toCharArray());
+        assertTrue(accounts.isConfigured());
+        retry.session().close();
+    }
+
+    @Test
+    void invalidAccountCountIsReportedAsPersistenceFailure() throws Exception {
+        Path accountFile = temporaryDirectory.resolve("accounts.properties");
+        Files.writeString(accountFile, "account.count=0\n");
+        AccountRepository repository = new AccountRepository(accountFile);
+
+        assertThrows(com.amhotel.exception.PersistenceException.class, repository::load);
     }
 }

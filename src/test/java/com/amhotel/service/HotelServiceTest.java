@@ -6,17 +6,25 @@ import com.amhotel.model.InvoiceLine;
 import com.amhotel.model.RoomStatus;
 import com.amhotel.model.Stay;
 import com.amhotel.model.UserRole;
+import com.amhotel.repository.AccountRepository;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HotelServiceTest {
+    @TempDir
+    Path temporaryDirectory;
+
     @Test
     void sameDayCheckoutChargesOneNightAndKeepsTheCompletedStay() {
         HotelState hotel = new HotelState();
@@ -59,10 +67,20 @@ class HotelServiceTest {
         assertEquals(RoomStatus.OCCUPIED, hotel.getRoom(stay.getRoomNumber()).getStatus());
         assertNull(stay.getCheckOutDate());
         assertEquals(0, hotel.getTotalRevenue());
-        service.finalizeCheckout(stay.getRoomNumber(), arrival.plusDays(2), preview,
-                UserRole.RECEPTIONIST, "hoteladmin");
+        assertThrows(IllegalArgumentException.class, () -> service.finalizeCheckout(
+                stay.getRoomNumber(), arrival.plusDays(2), preview, UserRole.RECEPTIONIST, "hoteladmin"));
+        AccountService accounts = new AccountService(
+                new AccountRepository(temporaryDirectory.resolve("accounts.properties")));
+        RegistrationResult administrator = accounts.createFirstAdministrator(
+                "hoteladmin", "Admin-Password-742!".toCharArray());
+        AccountService.AdministratorApproval approval = accounts.authenticateAdministrator(
+                "hoteladmin", "Admin-Password-742!".toCharArray());
+        assertNotNull(approval);
+        service.finalizeCheckoutWithApproval(stay.getRoomNumber(), arrival.plusDays(2), preview,
+                UserRole.RECEPTIONIST, approval);
         assertEquals(RoomStatus.AVAILABLE, hotel.getRoom(stay.getRoomNumber()).getStatus());
         assertEquals(2_940, hotel.getTotalRevenue());
+        administrator.session().close();
     }
 
     @Test
@@ -134,5 +152,46 @@ class HotelServiceTest {
         assertEquals(1, directory.searchByIdentification("cnic-8899").size());
         assertEquals(arrival.plusDays(2), directory.searchByIdentification("CNIC-8899")
                 .get(0).getCheckOutDate());
+    }
+
+    @Test
+    void failedPersistenceRollsBackCheckInAndRevenueState() {
+        HotelState hotel = new HotelState();
+        HotelService service = new HotelService(hotel);
+        Stay stay = service.checkIn("Standard",
+                new Guest("Mina Ali", "03001112222", "PK-1010"), LocalDate.of(2026, 11, 25));
+
+        assertThrows(IllegalStateException.class, () -> service.persistOrRollback(
+                () -> { throw new IllegalStateException("disk unavailable"); },
+                () -> service.rollbackCheckIn(stay)));
+
+        assertEquals(RoomStatus.AVAILABLE, hotel.getRoom(stay.getRoomNumber()).getStatus());
+        assertNull(hotel.getRoom(stay.getRoomNumber()).getCurrentStay());
+        assertTrue(hotel.getStayHistory().isEmpty());
+        assertEquals(0, hotel.getTotalRevenue());
+    }
+
+    @Test
+    void financialSummaryUsesRevenueFromRequestedCheckoutMonth() {
+        HotelState hotel = new HotelState();
+        HotelService service = new HotelService(hotel);
+        LocalDate september = LocalDate.of(2026, 9, 30);
+        Stay septemberStay = service.checkIn("Standard",
+                new Guest("September Guest", "03000000001", "ID-SEP"), september);
+        var septemberInvoice = service.prepareInvoice(septemberStay.getRoomNumber(),
+                LocalDate.of(2026, 10, 1), List.of(), 0);
+        service.finalizeCheckout(septemberStay.getRoomNumber(), LocalDate.of(2026, 10, 1),
+                septemberInvoice, UserRole.ADMINISTRATOR, null);
+
+        Stay octoberStay = service.checkIn("Standard",
+                new Guest("October Guest", "03000000002", "ID-OCT"), LocalDate.of(2026, 10, 1));
+        var octoberInvoice = service.prepareInvoice(octoberStay.getRoomNumber(),
+                LocalDate.of(2026, 10, 3), List.of(), 0);
+        service.finalizeCheckout(octoberStay.getRoomNumber(), LocalDate.of(2026, 10, 3),
+                octoberInvoice, UserRole.ADMINISTRATOR, null);
+
+        assertEquals(6_000, hotel.getTotalRevenue());
+        assertEquals(6_000, service.getFinancialSummary(YearMonth.of(2026, 10)).getGrossRevenue());
+        assertEquals(0, service.getFinancialSummary(YearMonth.of(2026, 9)).getGrossRevenue());
     }
 }

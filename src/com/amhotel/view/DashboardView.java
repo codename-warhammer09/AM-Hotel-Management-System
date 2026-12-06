@@ -11,6 +11,7 @@ import com.amhotel.model.StaffDepartment;
 import com.amhotel.model.Stay;
 import com.amhotel.model.UserRole;
 import com.amhotel.service.AddOnService;
+import com.amhotel.service.AccountService;
 import com.amhotel.service.AccountSummary;
 import com.amhotel.service.GuestDirectoryService;
 import com.amhotel.service.HotelService;
@@ -68,7 +69,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Arrays;
 import java.util.function.BiConsumer;
-import java.util.function.BiPredicate;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import java.util.function.Consumer;
 
@@ -86,7 +87,7 @@ public final class DashboardView extends BorderPane {
     private final Consumer<Action> recordActivity;
     private final PerformanceService performanceService;
     private final Supplier<List<AccountSummary>> accountSummaries;
-    private final BiPredicate<String, char[]> verifyAdministratorCredentials;
+    private final BiFunction<String, char[], AccountService.AdministratorApproval> authenticateAdministrator;
     private final BiConsumer<String, String> recordAudit;
     private final ThemePreferenceService themePreferences;
     private final HotelService hotelService;
@@ -114,7 +115,7 @@ public final class DashboardView extends BorderPane {
                          Supplier<String> rotateReferralKey, Consumer<Action> recordActivity,
                          PerformanceService performanceService,
                          Supplier<List<AccountSummary>> accountSummaries,
-                         BiPredicate<String, char[]> verifyAdministratorCredentials,
+                         BiFunction<String, char[], AccountService.AdministratorApproval> authenticateAdministrator,
                          BiConsumer<String, String> recordAudit,
                          ThemePreferenceService themePreferences) {
         this.hotel = hotel;
@@ -125,7 +126,7 @@ public final class DashboardView extends BorderPane {
         this.recordActivity = recordActivity;
         this.performanceService = performanceService;
         this.accountSummaries = accountSummaries;
-        this.verifyAdministratorCredentials = verifyAdministratorCredentials;
+        this.authenticateAdministrator = authenticateAdministrator;
         this.recordAudit = recordAudit;
         this.themePreferences = themePreferences;
         selectedTheme = themePreferences.getTheme(session.getUsername());
@@ -190,7 +191,7 @@ public final class DashboardView extends BorderPane {
             Stay stay = hotelService.checkIn(roomType.getValue(),
                     new com.amhotel.model.Guest(guestName.getText(), contact.getText(), identification.getText()),
                     checkInDate.getValue());
-            save.run();
+            hotelService.persistOrRollback(save, () -> hotelService.rollbackCheckIn(stay));
             invoiceOutput.setText("Check-in complete. " + stay.getGuest().getFullName()
                     + " is assigned to Room " + stay.getRoomNumber() + " (" + roomType.getValue() + ").");
             guestName.clear();
@@ -350,17 +351,17 @@ public final class DashboardView extends BorderPane {
         finalizeButton.addEventFilter(ActionEvent.ACTION, event -> {
             try {
                 Invoice invoice = prepareInvoicePreview(roomNumber, checkOutDate.getValue(), expenses, discount);
-                String approvingAdministrator = null;
+                AccountService.AdministratorApproval approval = null;
                 if (session.getRole() == UserRole.RECEPTIONIST && invoice.getDiscountPercent() > 25) {
-                    approvingAdministrator = requestAdministratorApproval();
-                    if (approvingAdministrator == null) {
+                    approval = requestAdministratorApproval();
+                    if (approval == null) {
                         validationMessage.setText("Administrator approval is required to finalize this discount.");
                         event.consume();
                         return;
                     }
                 }
-                hotelService.finalizeCheckout(roomNumber, checkOutDate.getValue(), invoice,
-                        session.getRole(), approvingAdministrator);
+                hotelService.finalizeCheckoutWithApproval(roomNumber, checkOutDate.getValue(), invoice,
+                        session.getRole(), approval);
                 try {
                     save.run();
                 } catch (RuntimeException saveFailure) {
@@ -376,8 +377,8 @@ public final class DashboardView extends BorderPane {
                         "Room " + roomNumber + ", subtotal Rs. "
                         + formatMoney(invoice.getSubtotal()) + ", discount " + invoice.getDiscountPercent()
                         + "% (Rs. " + formatMoney(invoice.getDiscountAmount()) + "), amount due Rs. "
-                        + formatMoney(invoice.getTotal()) + (approvingAdministrator == null ? ""
-                        : ", approved by " + approvingAdministrator));
+                        + formatMoney(invoice.getTotal()) + (approval == null ? ""
+                        : ", approved by " + approval.getUsername()));
             } catch (RuntimeException ex) {
                 validationMessage.setText(ex.getMessage());
                 if (finalizedInvoice[0] != null) {
@@ -430,8 +431,8 @@ public final class DashboardView extends BorderPane {
         }
     }
 
-    private String requestAdministratorApproval() {
-        Dialog<String> dialog = new Dialog<>();
+    private AccountService.AdministratorApproval requestAdministratorApproval() {
+        Dialog<AccountService.AdministratorApproval> dialog = new Dialog<>();
         dialog.setTitle("Administrator approval required");
         dialog.setHeaderText("Enter administrator credentials to approve this discount");
         TextField username = new TextField();
@@ -446,22 +447,22 @@ public final class DashboardView extends BorderPane {
         ButtonType approve = new ButtonType("Approve discount", ButtonBar.ButtonData.OK_DONE);
         pane.getButtonTypes().setAll(approve, ButtonType.CANCEL);
         Button approveButton = (Button) pane.lookupButton(approve);
-        String[] approvedBy = new String[1];
+        AccountService.AdministratorApproval[] approval = new AccountService.AdministratorApproval[1];
         approveButton.addEventFilter(ActionEvent.ACTION, event -> {
             char[] secret = password.getText().toCharArray();
             try {
-                if (!verifyAdministratorCredentials.test(username.getText(), secret)) {
+                approval[0] = authenticateAdministrator.apply(username.getText(), secret);
+                if (approval[0] == null) {
                     message.setText("Administrator username or password is incorrect.");
                     event.consume();
                     return;
                 }
-                approvedBy[0] = username.getText().trim();
             } finally {
                 Arrays.fill(secret, '\0');
                 password.clear();
             }
         });
-        dialog.setResultConverter(button -> button == approve ? approvedBy[0] : null);
+        dialog.setResultConverter(button -> button == approve ? approval[0] : null);
         return dialog.showAndWait().orElse(null);
     }
 
@@ -588,6 +589,8 @@ public final class DashboardView extends BorderPane {
         update.setOnAction(event -> perform(() -> {
             Map<Department, Integer> newHeadcounts = new EnumMap<>(Department.class);
             Map<Department, Double> newSalaries = new EnumMap<>(Department.class);
+            Map<Department, Integer> previousHeadcounts = new EnumMap<>(Department.class);
+            Map<Department, Double> previousSalaries = new EnumMap<>(Department.class);
             for (Department department : Department.values()) {
                 int count = parseInt(headcounts.get(department).getText(), "Staff count");
                 if (count < 0) {
@@ -595,13 +598,23 @@ public final class DashboardView extends BorderPane {
                 }
                 newHeadcounts.put(department, count);
                 newSalaries.put(department, parseMoney(salaries.get(department).getText(), "Monthly salary"));
+                StaffDepartment staff = hotel.getDepartments().get(department);
+                previousHeadcounts.put(department, staff.getHeadcount());
+                previousSalaries.put(department, staff.getMonthlySalary());
             }
             for (Department department : Department.values()) {
                 hotelService.updateDepartment(department, newHeadcounts.get(department), newSalaries.get(department));
                 payrollLabels.get(department).setText(formatMoney(
                         hotel.getDepartments().get(department).getMonthlyPayroll()));
             }
-            save.run();
+            hotelService.persistOrRollback(save, () -> {
+                for (Department department : Department.values()) {
+                    hotelService.updateDepartment(department, previousHeadcounts.get(department),
+                            previousSalaries.get(department));
+                    payrollLabels.get(department).setText(formatMoney(
+                            hotel.getDepartments().get(department).getMonthlyPayroll()));
+                }
+            });
             refreshFinance();
             recordAudit.accept("STAFF_METRICS_UPDATED", "Department headcounts and salaries updated");
         }));
@@ -624,9 +637,14 @@ public final class DashboardView extends BorderPane {
         updateExpenses.setOnAction(event -> perform(() -> {
             double fixed = parseMoney(fixedExpenses.getText(), "Fixed expenses");
             double utilities = parseMoney(utilityExpenses.getText(), "Utility expenses");
+            double previousFixed = hotel.getFixedExpenses();
+            double previousUtilities = hotel.getUtilityExpenses();
             hotel.setFixedExpenses(fixed);
             hotel.setUtilityExpenses(utilities);
-            save.run();
+            hotelService.persistOrRollback(save, () -> {
+                hotel.setFixedExpenses(previousFixed);
+                hotel.setUtilityExpenses(previousUtilities);
+            });
             refreshFinance();
             recordAudit.accept("OPERATING_COSTS_UPDATED", "Fixed expenses Rs. " + formatMoney(fixed)
                     + ", utilities Rs. " + formatMoney(utilities));
@@ -640,8 +658,13 @@ public final class DashboardView extends BorderPane {
                 new Node[]{rateType, nightlyRate});
         Button updateRate = primaryButton("Update tier price");
         updateRate.setOnAction(event -> perform(() -> {
+            List<Double> previousRates = hotel.getRooms().stream().map(Room::getNightlyRate).toList();
             hotelService.setRateForType(rateType.getValue(), parseMoney(nightlyRate.getText(), "Nightly rate"));
-            save.run();
+            hotelService.persistOrRollback(save, () -> {
+                for (int index = 0; index < hotel.getRooms().size(); index++) {
+                    hotel.getRooms().get(index).setNightlyRate(previousRates.get(index));
+                }
+            });
             refreshRoomMatrix();
             updateRateField();
             recordAudit.accept("ROOM_RATE_UPDATED", rateType.getValue() + " rate Rs. "
@@ -862,8 +885,10 @@ public final class DashboardView extends BorderPane {
                 : "Mark this room as unavailable for maintenance?");
         confirmation.showAndWait().filter(button -> button == javafx.scene.control.ButtonType.OK).ifPresent(button -> {
             perform(() -> {
+                RoomStatus previousStatus = room.getStatus();
                 hotelService.setRoomInMaintenance(room.getRoomNumber(), !currentlyMaintenance);
-                save.run();
+                hotelService.persistOrRollback(save, () -> hotelService.setRoomInMaintenance(
+                        room.getRoomNumber(), previousStatus == RoomStatus.MAINTENANCE));
                 refreshRoomMatrix();
                 recordAudit.accept("ROOM_STATUS_UPDATED", "Room " + room.getRoomNumber() + " set to "
                         + (currentlyMaintenance ? "AVAILABLE" : "MAINTENANCE"));
@@ -873,7 +898,7 @@ public final class DashboardView extends BorderPane {
 
     private void refreshFinance() {
         FinancialSummary summary = hotelService.getFinancialSummary();
-        StringBuilder text = new StringBuilder("Room and service revenue: Rs. ")
+        StringBuilder text = new StringBuilder("Room and service revenue this month: Rs. ")
                 .append(formatMoney(summary.getGrossRevenue())).append("\nDepartment payroll:");
         summary.getPayrollByDepartment().forEach((department, amount) ->
                 text.append("\n  ").append(department.getDisplayName()).append(": Rs. ").append(formatMoney(amount)));
@@ -898,10 +923,6 @@ public final class DashboardView extends BorderPane {
         if (exemplar != null) {
             nightlyRate.setText(formatMoney(exemplar.getNightlyRate()));
         }
-    }
-
-    private String formatInvoice(Stay stay) {
-        return formatInvoice(stay, stay.getCheckOutDate(), stay.getInvoice());
     }
 
     private String formatInvoice(Stay stay, LocalDate checkOutDate, Invoice invoice) {

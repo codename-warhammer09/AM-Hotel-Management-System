@@ -71,7 +71,8 @@ public final class AccountRegistry {
         List<AccountRecord> updated = new ArrayList<>(accounts);
         updated.add(account);
         return new AccountRegistry(updated, referralSalt, referralVerifier,
-                referralWrappedKeyIv, referralWrappedDataKey);
+                referralWrappedKeyIv, referralWrappedDataKey,
+                referralDisplayKeyIv, referralDisplayKeyCipherText);
     }
 
     public AccountRegistry withReferralKey(byte[] salt, byte[] verifier, byte[] wrappedKeyIv,

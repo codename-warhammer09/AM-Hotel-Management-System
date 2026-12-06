@@ -39,7 +39,7 @@ public final class AccountRepository {
             properties.load(input);
             int count = Integer.parseInt(required(properties, "account.count"));
             if (count < 1 || count > 10_000) {
-                throw new IllegalStateException("The saved account count is invalid.");
+                throw new IllegalArgumentException("The saved account count is invalid.");
             }
             List<AccountRecord> accounts = new ArrayList<>();
             for (int index = 0; index < count; index++) {
@@ -109,6 +109,14 @@ public final class AccountRepository {
             } catch (IOException ex) {
                 throw new PersistenceException("Could not clean up the temporary account file.", ex);
             }
+        }
+    }
+
+    public void delete() {
+        try {
+            Files.deleteIfExists(registryFile);
+        } catch (IOException ex) {
+            throw new PersistenceException("Could not remove the local account registry.", ex);
         }
     }
 

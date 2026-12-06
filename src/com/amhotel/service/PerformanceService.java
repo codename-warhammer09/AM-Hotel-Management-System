@@ -104,7 +104,7 @@ public final class PerformanceService {
         LocalDate end = start.plusWeeks(1);
         String fileName = "AM User Performance - Week of " + start + ".md";
         return writeReport(fileName, "Weekly User Performance", start, end,
-                reportRows(accounts, start, end), generatedAt);
+                getRows(accounts, start, end), generatedAt);
     }
 
     public Optional<YearMonth> processMonthRollover(List<AccountSummary> accounts, LocalDateTime now) {
@@ -123,7 +123,7 @@ public final class PerformanceService {
         LocalDate monthEnd = lastActiveMonth.plusMonths(1).atDay(1);
         String fileName = "AM User Activity - " + lastActiveMonth + ".md";
         writeReport(fileName, "Monthly User Activity and Performance", monthStart, monthEnd,
-                reportRows(accounts, monthStart, monthEnd), now);
+                getRows(accounts, monthStart, monthEnd), now);
 
         LocalDate retainedWeekStart = weekStart(now.toLocalDate());
         List<Event> remainingEvents = data.events().stream()
@@ -148,10 +148,6 @@ public final class PerformanceService {
         } catch (IOException ex) {
             throw new PersistenceException("Could not remove the application's generated reports.", ex);
         }
-    }
-
-    private List<PerformanceRow> reportRows(List<AccountSummary> accounts, LocalDate start, LocalDate end) {
-        return getRows(accounts, start, end);
     }
 
     private Path writeReport(String fileName, String title, LocalDate start, LocalDate end,

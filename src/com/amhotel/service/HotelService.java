@@ -16,6 +16,7 @@ import com.amhotel.model.SuiteRoom;
 import com.amhotel.model.UserRole;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -55,6 +56,21 @@ public final class HotelService {
         return stay;
     }
 
+    public void rollbackCheckIn(Stay stay) {
+        if (stay == null || !stay.isActive()) {
+            throw new IllegalStateException("The check-in cannot be rolled back.");
+        }
+        Room room = hotel.getRoom(stay.getRoomNumber());
+        if (room.getCurrentStay() != stay) {
+            throw new IllegalStateException("The room no longer contains the check-in being rolled back.");
+        }
+        room.checkOut();
+        if (!hotel.removeStay(stay)) {
+            room.checkIn(stay);
+            throw new IllegalStateException("The failed check-in was not present in stay history.");
+        }
+    }
+
     public Invoice prepareInvoice(int roomNumber, LocalDate checkOutDate, List<InvoiceLine> addOns,
                                   double discountPercent) {
         Room room = hotel.getRoom(roomNumber);
@@ -72,6 +88,12 @@ public final class HotelService {
 
     public Invoice finalizeCheckout(int roomNumber, LocalDate checkOutDate, Invoice invoice,
                                     UserRole activeRole, String approvingAdministrator) {
+        return finalizeCheckoutWithApproval(roomNumber, checkOutDate, invoice, activeRole, null);
+    }
+
+    public Invoice finalizeCheckoutWithApproval(int roomNumber, LocalDate checkOutDate, Invoice invoice,
+                                                UserRole activeRole,
+                                                AccountService.AdministratorApproval approval) {
         Room room = hotel.getRoom(roomNumber);
         Stay stay = room.getCurrentStay();
         if (stay == null) {
@@ -84,7 +106,7 @@ public final class HotelService {
             throw new IllegalArgumentException("The signed-in user's role is required.");
         }
         if (activeRole == UserRole.RECEPTIONIST && invoice.getDiscountPercent() > 25
-                && (approvingAdministrator == null || approvingAdministrator.isBlank())) {
+                && approval == null) {
             throw new IllegalArgumentException("Discounts above 25% require administrator approval.");
         }
         int nights = billedNights(stay, checkOutDate);
@@ -96,6 +118,22 @@ public final class HotelService {
         room.checkOut();
         hotel.addRevenue(invoice.getTotal());
         return invoice;
+    }
+
+    public void persistOrRollback(Runnable persist, Runnable rollback) {
+        try {
+            persist.run();
+        } catch (RuntimeException persistenceFailure) {
+            try {
+                rollback.run();
+            } catch (RuntimeException rollbackFailure) {
+                persistenceFailure.addSuppressed(rollbackFailure);
+                throw new IllegalStateException(
+                        "Saving failed and the in-memory hotel change could not be rolled back.",
+                        persistenceFailure);
+            }
+            throw persistenceFailure;
+        }
     }
 
     public void rollbackCheckout(int roomNumber, Stay stay, Invoice invoice) {
@@ -161,10 +199,22 @@ public final class HotelService {
     }
 
     public FinancialSummary getFinancialSummary() {
+        return getFinancialSummary(YearMonth.now());
+    }
+
+    public FinancialSummary getFinancialSummary(YearMonth period) {
+        if (period == null) {
+            throw new IllegalArgumentException("A financial summary month is required.");
+        }
+        double periodRevenue = hotel.getStayHistory().stream()
+                .filter(stay -> stay.getCheckOutDate() != null && YearMonth.from(stay.getCheckOutDate()).equals(period))
+                .filter(stay -> stay.getInvoice() != null)
+                .mapToDouble(stay -> stay.getInvoice().getTotal())
+                .sum();
         Map<Department, Double> payroll = new EnumMap<>(Department.class);
         hotel.getDepartments().forEach((department, roster) ->
                 payroll.put(department, roster.getMonthlyPayroll()));
-        return new FinancialSummary(hotel.getTotalRevenue(), payroll,
+        return new FinancialSummary(periodRevenue, payroll,
                 hotel.getFixedExpenses(), hotel.getUtilityExpenses());
     }
 
