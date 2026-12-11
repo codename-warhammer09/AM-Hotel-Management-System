@@ -1,5 +1,5 @@
 package com.amhotel.repository;
-
+// Relevant to the Developer Console.
 import com.amhotel.exception.PersistenceException;
 
 import java.io.IOException;

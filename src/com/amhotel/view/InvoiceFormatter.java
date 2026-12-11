@@ -68,8 +68,10 @@ public final class InvoiceFormatter {
                         "Discount (" + formatMoney(invoice.getDiscountPercent()) + "%)",
                         "-" + formatMoney(invoice.getDiscountAmount())))
                 .append("============================================================\n")
-                .append(String.format(Locale.ROOT, "%-38s Rs. %12s",
-                        "TOTAL DUE", formatMoney(invoice.getTotal())));
+                .append(String.format(Locale.ROOT, "%-38s Rs. %12s%n",
+                        "TOTAL DUE", formatMoney(invoice.getTotal())))
+                .append("\tTHANK YOU FOR STAYING AT AM HOTELS\n")
+                .append("============================================================\n");
         return text.toString();
     }
 
