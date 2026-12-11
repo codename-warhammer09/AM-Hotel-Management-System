@@ -1,6 +1,7 @@
 package com.amhotel.service;
 
 import com.amhotel.repository.ConsoleRepository;
+import com.amhotel.util.ApplicationVersion;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -110,6 +111,11 @@ public final class DeveloperConsoleService {
             log("refkey", "pending");
             try {
                 String currentKey = referralKey.get();
+                if (!hasActiveUser()
+                        && ((currentKey != null && !currentKey.isBlank()) || referralKeyExists.getAsBoolean())) {
+                    log("refkey", "aborted");
+                    return new CommandResult("Sign in to unlock the current referral key.", false);
+                }
                 if (currentKey != null && !currentKey.isBlank()) {
                     log("refkey", "proceeded");
                     return new CommandResult(currentKey, false);
@@ -134,12 +140,48 @@ public final class DeveloperConsoleService {
             return new CommandResult("Enter a new developer passcode (at least 8 characters).", true);
         }
         if ("status".equalsIgnoreCase(command)) {
+            if (!hasActiveUser()) {
+                log("status", "aborted; sign-in required");
+                return new CommandResult("Please sign in to a hotel account before running status.", false);
+            }
             log("status", "proceeded");
             return new CommandResult(status.get(), false);
         }
+        if ("help".equalsIgnoreCase(command)) {
+            log("help", "proceeded");
+            return new CommandResult(helpText(), false);
+        }
+        if ("version".equalsIgnoreCase(command)) {
+            log("version", "proceeded");
+            return new CommandResult("AM Hotel Management System v" + ApplicationVersion.current(), false);
+        }
+        if ("clear".equalsIgnoreCase(command)) {
+            log("clear", "proceeded");
+            return new CommandResult("", false, true);
+        }
 
         log(command.isBlank() ? "(empty)" : command, "unknown");
-        return new CommandResult("Unknown command. Available commands: reset, refkey, newpword, status.", false);
+        return new CommandResult("Unknown command. Type help to see available commands.", false);
+    }
+
+    private String helpText() {
+        return "AM Hotel Management System v" + ApplicationVersion.current()
+                + " - Developed by A.A. Mirza & Mirza Abdul Rafea - December 2026\n"
+                + "Available commands:\n"
+                + "  help      Show this command list and application information (no user login required).\n"
+                + "  version   Show the current application version (no user login required).\n"
+                + "  clear     Clear the console output (no user login required).\n"
+                + "  status    Show signed-in user and hotel status (requires an active user login).\n"
+                + "  refkey    Show the current referral key (sign in to unlock an active key).\n"
+                + "  newpword  Change the developer passcode (no user login required).\n"
+                + "  reset     Reset local application data after confirmation (no user login required).\n"
+                + "Active user login required: status; refkey when an active key is available.\n"
+                + "All commands require developer-console authentication.";
+    }
+
+    private boolean hasActiveUser() {
+        String username = loggedInUsername.get();
+        return username != null && !username.isBlank();
     }
 
     public void setNewPasscode(char[] passcode) {
@@ -170,6 +212,9 @@ public final class DeveloperConsoleService {
         applicationAudit.accept("DEVELOPER_CONSOLE", command + " => " + result);
     }
 
-    public record CommandResult(String output, boolean requestsNewPasscode) {
+    public record CommandResult(String output, boolean requestsNewPasscode, boolean clearsOutput) {
+        public CommandResult(String output, boolean requestsNewPasscode) {
+            this(output, requestsNewPasscode, false);
+        }
     }
 }

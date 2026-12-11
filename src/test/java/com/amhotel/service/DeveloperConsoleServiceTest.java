@@ -9,8 +9,9 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -52,7 +53,7 @@ class DeveloperConsoleServiceTest {
     void refkeyAndUnknownCommandsProduceVisibleResultsAndAuditEntries() throws Exception {
         Path consoleDirectory = temporaryDirectory.resolve("console");
         ConsoleRepository repository = new ConsoleRepository(consoleDirectory);
-        DeveloperConsoleService service = new DeveloperConsoleService(repository, () -> null,
+        DeveloperConsoleService service = new DeveloperConsoleService(repository, () -> "frontdesk",
                 () -> "ABC123", () -> true, () -> false, () -> { },
                 Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC));
 
@@ -61,9 +62,9 @@ class DeveloperConsoleServiceTest {
         assertTrue(service.execute("refkey").output().contains("ABC123"));
         assertTrue(service.execute("unlisted").output().contains("Unknown command"));
         String log = Files.readString(consoleDirectory.resolve("AMHM Console Log - [1].txt"));
-        assertTrue(log.contains("auth, proceeded, -"));
-        assertTrue(log.contains("refkey, proceeded, -"));
-        assertTrue(log.contains("unlisted, unknown, -"));
+        assertTrue(log.contains("auth, proceeded, frontdesk"));
+        assertTrue(log.contains("refkey, proceeded, frontdesk"));
+        assertTrue(log.contains("unlisted, unknown, frontdesk"));
     }
 
     @Test
@@ -99,5 +100,53 @@ class DeveloperConsoleServiceTest {
         assertTrue(Files.readString(consoleDirectory.resolve("AMHM Console Log - [1].txt"))
                 .contains("status, proceeded, frontdesk"));
         assertTrue(applicationAudit.contains("DEVELOPER_CONSOLE: status => proceeded"));
+    }
+
+    @Test
+    void statusRequiresAnActiveUserLogin() {
+        AtomicReference<String> username = new AtomicReference<>();
+        AtomicBoolean statusRequested = new AtomicBoolean();
+        DeveloperConsoleService service = new DeveloperConsoleService(new ConsoleRepository(
+                temporaryDirectory.resolve("console")), username::get, () -> null, () -> false,
+                () -> false, () -> { }, () -> {
+                    statusRequested.set(true);
+                    return "Rooms available: 42";
+                });
+
+        assertTrue(service.execute("status").output().contains("Please sign in"));
+        assertFalse(statusRequested.get());
+
+        username.set("frontdesk");
+        assertTrue(service.execute("status").output().contains("Rooms available: 42"));
+        assertTrue(statusRequested.get());
+    }
+
+    @Test
+    void refkeyRequiresSignInBeforeRevealingAnActiveKey() {
+        AtomicReference<String> username = new AtomicReference<>();
+        DeveloperConsoleService service = new DeveloperConsoleService(new ConsoleRepository(
+                temporaryDirectory.resolve("console")), username::get, () -> "ABC123", () -> true,
+                () -> false, () -> { });
+
+        assertTrue(service.execute("refkey").output().contains("Sign in"));
+        username.set("frontdesk");
+        assertTrue(service.execute("refkey").output().contains("ABC123"));
+    }
+
+    @Test
+    void helpAndVersionUseTheCanonicalVersionAndDescribeLoginRequirements() {
+        DeveloperConsoleService service = new DeveloperConsoleService(new ConsoleRepository(
+                temporaryDirectory.resolve("console")), () -> null, () -> null, () -> false,
+                () -> false, () -> { });
+
+        String version = service.execute("version").output();
+        String help = service.execute("help").output();
+
+        assertTrue(version.startsWith("AM Hotel Management System v"));
+        assertTrue(help.startsWith(version + " - Developed by A.A. Mirza & Mirza Abdul Rafea - December 2026"));
+        assertTrue(help.contains("status    Show signed-in user and hotel status (requires an active user login)."));
+        assertTrue(help.contains("help      Show this command list and application information (no user login required)."));
+        assertTrue(help.contains("Active user login required: status; refkey when an active key is available."));
+        assertTrue(service.execute("clear").clearsOutput());
     }
 }

@@ -15,7 +15,9 @@ The project uses JDK 25, Maven, and JavaFX 21.
 
 The Maven wrapper downloads the pinned Maven version on its first run, so a separate Maven installation is not needed. `Main` is a plain Java bootstrap that delegates to `HotelApplication`, avoiding the JDK's special module-path check on JavaFX application entry points. For a terminal launch, use `.\mvnw.cmd javafx:run` rather than raw `java` or Code Runner; the JavaFX Maven plugin supplies the required runtime modules.
 
-The authentication screen displays the AM Hotel Groups logo for sign-in, registration, and initial setup. On the first launch, create the initial administrator account. The application displays a generated referral key after setup; use its copy button before closing that screen. Later accounts need the key, a username, and a password, and can select either the receptionist or administrator role.
+The authentication screen displays the AM Hotel Groups logo for sign-in, registration, and initial setup. It includes a confirmed Quit action and adapts to resizable windows. On the first launch, create the initial administrator account. The application displays a generated referral key after setup; use its copy button before closing that screen. Later accounts need the key, a username, and a password, and can select either the receptionist or administrator role.
+
+The current application version is `0.9` and is maintained in `src/main/resources/version-info.properties`; application features read it through the shared version utility and display it as `v0.9`. Keep the Maven project version in `pom.xml` synchronized with the manifest. The test suite checks for drift; update both in the same commit when cutting a release.
 
 **Referral-key note:** The key is reusable. Anyone who has it can create an account and choose Administrator, so share it only with trusted users. The key is encrypted for later display and remains available through the developer console after signing in. An administrator can generate a replacement from the Finance & Rates tab; that immediately invalidates the old key, and the replacement includes a copy button.
 
@@ -34,9 +36,14 @@ The authentication screen displays the AM Hotel Groups logo for sign-in, registr
 Press `~` in the application window to open the semi-transparent developer console; `Esc` closes it. The initial developer passcode is the exact, case-sensitive phrase `Swordfish`. After authentication, the available commands are:
 
 - `reset` — asks for confirmation, then removes account, hotel, performance, and dashboard preference records and generated AM reports (including the report-directory logo copy), and returns to first-time setup. The console logs, application action logs, and developer passcode are kept.
-- `refkey` — displays the current referral key when it is available; sign in first if the hotel data key needs to be unlocked.
+- `refkey` — displays the current referral key when it is available; requires a signed-in hotel user to unlock an active key.
 - `newpword` — sets a replacement developer passcode (at least eight characters), stored as a salted password verifier.
-- `status` — shows the signed-in user and role, room availability counts, and current application action-log file.
+- `status` — shows the signed-in user and role, room availability counts, and current application action-log file; requires a signed-in hotel user.
+- `help` — prints the application version and author/date information, lists commands, and notes their user-login requirements.
+- `version` — prints the application version from the canonical version manifest.
+- `clear` — clears the console output.
+
+Only `refkey` (when revealing an active key) and `status` require a signed-in hotel user. All commands still require developer-console authentication; `reset` additionally requires confirmation.
 
 Console incidents are written to `%USERPROFILE%\.am-hotel-management-system-console` in numbered `AMHM Console Log - [N].txt` files, with no more than 100 entries per file. This folder is separate from `%USERPROFILE%\.am-hotel-management-system`; reset preserves the audit trail and developer passcode. Password text is never included in the console log.
 

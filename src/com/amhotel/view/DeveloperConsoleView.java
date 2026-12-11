@@ -214,7 +214,11 @@ public final class DeveloperConsoleView extends StackPane {
         append("> " + entered);
         try {
             CommandResult result = console.execute(entered);
-            append(result.output());
+            if (result.clearsOutput()) {
+                output.clear();
+            } else {
+                append(result.output());
+            }
             if (result.requestsNewPasscode()) {
                 pendingNewPasscode = true;
                 prompt.setText(result.output());

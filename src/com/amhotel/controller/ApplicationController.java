@@ -19,13 +19,16 @@ import com.amhotel.view.DashboardView;
 import com.amhotel.view.DeveloperConsoleView;
 import com.amhotel.view.ReferralKeyNotice;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.io.IOException;
@@ -78,13 +81,15 @@ public final class ApplicationController {
                 this::developerStatus,
                 this::recordAudit);
         stage.setTitle("AM Hotel Management System");
-        stage.setMinWidth(980);
-        stage.setMinHeight(720);
+        stage.setResizable(true);
+        Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
+        stage.setMinWidth(Math.min(720, screenBounds.getWidth() * 0.85));
+        stage.setMinHeight(Math.min(560, screenBounds.getHeight() * 0.85));
     }
 
     public void showAuthentication() {
         AuthenticationView view = new AuthenticationView(accountService,
-                this::openSavedHotel, this::finishFirstSetup);
+                this::openSavedHotel, this::finishFirstSetup, this::confirmQuit);
         display(view, 1050, 760);
         if (!rolloverChecked) {
             rolloverChecked = true;
@@ -192,6 +197,9 @@ public final class ApplicationController {
     }
 
     private String currentReferralKey() {
+        if (session == null) {
+            return null;
+        }
         if (latestReferralKey != null) {
             return latestReferralKey;
         }
@@ -222,6 +230,9 @@ public final class ApplicationController {
             }
         });
         stage.setScene(scene);
+        Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
+        stage.setWidth(Math.max(stage.getMinWidth(), Math.min(width, screenBounds.getWidth() * 0.92)));
+        stage.setHeight(Math.max(stage.getMinHeight(), Math.min(height, screenBounds.getHeight() * 0.92)));
         stage.show();
         stage.centerOnScreen();
         Platform.runLater(stage::centerOnScreen);
@@ -244,6 +255,20 @@ public final class ApplicationController {
                 "This wipes all data and resets the state of the application. Are you sure you want to proceed?");
         confirmation.getButtonTypes().setAll(yes, no);
         return confirmation.showAndWait().filter(button -> button == yes).isPresent();
+    }
+
+    private void confirmQuit() {
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        ButtonType quit = new ButtonType("Quit", ButtonBar.ButtonData.OK_DONE);
+        ButtonType stay = new ButtonType("Stay", ButtonBar.ButtonData.CANCEL_CLOSE);
+        confirmation.initOwner(stage);
+        confirmation.setTitle("Quit application");
+        confirmation.setHeaderText("Exit AM Hotel Management System?");
+        confirmation.setContentText("You can sign in again the next time you open the application.");
+        confirmation.getButtonTypes().setAll(quit, stay);
+        if (confirmation.showAndWait().filter(button -> button == quit).isPresent()) {
+            Platform.exit();
+        }
     }
 
     private void resetLocalData() {

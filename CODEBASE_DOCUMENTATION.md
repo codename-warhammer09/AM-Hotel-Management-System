@@ -41,13 +41,15 @@ The implementation is organized into five main package roles:
 
 - Maven project group `com.amhotel`
 - Artifact `am-hotel-management-system`
-- Version `1.0-SNAPSHOT`
+- Version `0.9`
 - Java compiler release 25
 - JavaFX version 21.0.4
 - JavaFX controls and JavaFX FXML dependencies
 - JUnit Jupiter 5.11.4 for tests
 - Maven compiler plugin 3.13.0
 - Maven Surefire 3.5.2
+
+The canonical application version is stored in `src/main/resources/version-info.properties` and read by `ApplicationVersion`. Keep the Maven project version synchronized; `ApplicationVersionTest` fails if the values drift.
 - JavaFX Maven plugin 0.0.8
 - Main class `com.amhotel.Main`
 - Source directory `src`
@@ -872,20 +874,23 @@ Methods:
 
 - `open()` starts a console audit session.
 - `authenticate(char[])` verifies the developer passcode and clears the input.
-- `execute(String)` handles `reset`, `refkey`, `newpword`, and `status`.
+- `execute(String)` handles `help`, `version`, `clear`, `reset`, `refkey`, `newpword`, and `status`.
 - `setNewPasscode(char[])`
 - `cancelNewPasscode()`
 - `log(command, result)`
-- Nested `CommandResult(output, requestsNewPasscode)`
+- Nested `CommandResult(output, requestsNewPasscode, clearsOutput)`
 
 The default passcode is `Swordfish`; replacements require at least eight characters.
 
 Command behavior:
 
 - `reset`: logs pending, asks for confirmation, logs aborted/proceeded, and runs reset action
-- `refkey`: returns current key, sign-in warning, or no-key message
+- `refkey`: requires a signed-in user before exposing an active key
 - `newpword`: asks for a second password-field entry
-- `status`: calls the controller status supplier
+- `status`: requires a signed-in user before calling the controller status supplier
+- `help`: prints the manifest-derived version banner, command descriptions, and login requirements
+- `version`: returns the manifest-derived application version
+- `clear`: requests that the view clear terminal output
 - Unknown command: returns an available-command message
 
 ### `PerformanceService`
@@ -1126,6 +1131,7 @@ Key methods:
 - `close()`
 
 `display(...)` wraps every screen in a `StackPane`, overlays `DeveloperConsoleView`, listens for typed/physical tilde keys, and handles Escape.
+It clamps the initial window dimensions to the primary screen's available visual bounds.
 
 `saveHotel()` copies the session key and clears the copy after repository save/load.
 
@@ -1743,6 +1749,8 @@ Tests:
 |---|---|
 | `src/main/resources/com/amhotel/view/dashboard.css` | Light/dark dashboard CSS |
 | `src/main/resources/com/amhotel/view/brand/AM.png` | Bundled AM Hotel Groups logo used by authentication, invoices, and generated reports |
+| `src/main/resources/version-info.properties` | Canonical application version manifest |
+| `ApplicationVersion.java` | Shared reader for the canonical version manifest |
 | `pom.xml` | Maven dependencies/plugins/compiler/JDK/JavaFX configuration |
 | `README.md` | Short project usage and workflow overview |
 | `mvnw` | Unix-style Maven wrapper |
@@ -1759,7 +1767,8 @@ Tests:
 | `HotelServiceTest.java` | Checkout, discounts, rollback, room restrictions, guest search |
 | `InvoiceFormatterTest.java` | Final invoice metadata, amounts, and verified approval presentation |
 | `LocalStorageTest.java` | Account persistence, encryption, login, referral key, tamper detection |
-| `DeveloperConsoleServiceTest.java` | Reset, refkey, passcode change, status, audit |
+| `DeveloperConsoleServiceTest.java` | Reset, refkey/status login gates, help/version/clear, passcode change, audit |
+| `ApplicationVersionTest.java` | Manifest/Maven project-version synchronization |
 | `PerformanceServiceTest.java` | Weekly counts, monthly rollover, report logo/fallback, report cleanup |
 | `ConsoleRepositoryTest.java` | Default/replacement passcode and 100-line rollover |
 | `ApplicationLogRepositoryTest.java` | Timestamped unlimited launch logs |
@@ -1835,11 +1844,11 @@ The constructor:
 - Sets report output below `Documents/AM Reports`.
 - Creates a separate `.am-hotel-management-system-console` directory for console data.
 - Configures callbacks that allow `DeveloperConsoleService` to access signed-in state without depending on JavaFX.
-- Sets the window title and minimum dimensions.
+- Sets the window title, resizability, and minimum dimensions based on available screen bounds.
 
 **Method: `showAuthentication()`**
 
-- Constructs `AuthenticationView` with account login/setup callbacks.
+- Constructs `AuthenticationView` with account login/setup and confirmed-quit callbacks.
 - Calls `display(view, 1050, 760)`.
 - Runs monthly performance rollover only once with `rolloverChecked`.
 - On rollover success, optionally opens an information alert for the generated month.
@@ -2643,15 +2652,16 @@ The constructor:
 
 - Extends `BorderPane`.
 - JavaFX controls used: `Button`, `ComboBox`, `Label`, `PasswordField`, `Tab`, `TabPane`, `TextField`.
-- Layout classes: `BorderPane`, `GridPane`, `VBox`, plus `Insets` and `Pos`.
+- Layout classes: `BorderPane`, `HBox`, `ScrollPane`, `VBox`, plus `Insets` and `Pos`.
 - The shared header displays `BrandLogo` above the title/subtitle on sign-in, registration, and first-administrator setup.
-- Java callbacks: `Consumer<Session>` and `Consumer<RegistrationResult>`.
+- Java callbacks: `Consumer<Session>`, `Consumer<RegistrationResult>`, and a confirmed-quit `Runnable`.
 
 **Fields**
 
 - `AccountService accounts`
 - `Consumer<Session> onLogin`
 - `Consumer<RegistrationResult> onFirstSetup`
+- `Runnable onQuit`
 
 **Constructor**
 
@@ -2660,6 +2670,9 @@ The constructor:
 - Creates the title/subtitle heading.
 - Calls `accounts.isConfigured`.
 - Configured accounts use account tabs; otherwise use first-administrator form.
+- Wraps forms in a width-fitting `ScrollPane` and adds a visible Quit button.
+- Associates field labels with controls, uses fluid control widths, and requests initial username focus.
+- Quit delegates to the controller, which asks for confirmation before exiting.
 
 **`buildAccountTabs()`**
 
@@ -2671,7 +2684,7 @@ The constructor:
 **`buildFirstAdministratorForm()`**
 
 - Creates two password fields and one username field.
-- Builds a `GridPane` with descriptive row labels.
+- Builds vertically stacked, labelled fields that can shrink to narrow windows.
 - Password equality is checked in the button handler.
 - On mismatch, status text changes and no account call occurs.
 - Creates a password char array for setup.
@@ -2701,7 +2714,7 @@ The constructor:
 
 **Static UI helpers**
 
-- `fields` builds label/control grid rows.
+- `fields` builds accessible label/control rows.
 - `statusLabel` returns wrapped red text.
 - `primaryButton` uses dark navy and white/bold styles.
 - `cardStyle` produces white radius/border.
@@ -2712,7 +2725,7 @@ The constructor:
 **Class structure**
 
 - Extends `StackPane`.
-- Owns `TextArea`, `TextField`, `PasswordField`, prompt `Label`, and state booleans.
+- Owns `TextArea`, command/password fields, prompt/status labels, command history, and authentication state.
 
 **Constructor**
 
@@ -2721,6 +2734,7 @@ The constructor:
 - Uses `StackPane` to position close button right and title left.
 - Styles TextArea and inputs for monospace green output.
 - Registers Enter handlers on command/password fields.
+- Adds Up/Down command-history navigation.
 - Uses `HBox` and `Priority.ALWAYS` to size inputs.
 - Builds terminal `VBox`, adds it to `ScrollPane`, and overlays margins.
 - Calls `showCommandInput(false)` initially.
@@ -2749,7 +2763,7 @@ The constructor:
 - First unauthenticated submission reads/clears password and calls `authenticate`.
 - Authenticated mode reads command and calls `execute`.
 - New-passcode mode reads/clears password and calls `setNewPasscode`.
-- `CommandResult.output` is appended.
+- `CommandResult.output` is appended unless the result requests clearing terminal output.
 - If passcode prompt is required, switches to password input.
 - Exception messages are appended using `messageOf`.
 
