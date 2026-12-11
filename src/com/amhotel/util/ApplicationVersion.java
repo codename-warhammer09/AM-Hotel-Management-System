@@ -1,5 +1,5 @@
 package com.amhotel.util;
-
+// Reads the canonical application version bundled with the application (in the properties file).
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;

@@ -12,3 +12,5 @@ public final class AccountException extends RuntimeException {
         super(message, cause);
     }
 }
+// Note: For those unaware, this custom exeception and 
+// the persistence exception are important for logging (and thus, debugging) purposes.

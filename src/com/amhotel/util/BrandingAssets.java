@@ -1,5 +1,5 @@
 package com.amhotel.util;
-
+// Fallback for branding assets, in case the branding module is not present.
 import java.net.URL;
 
 public final class BrandingAssets {
