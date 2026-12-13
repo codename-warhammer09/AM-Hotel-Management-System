@@ -17,6 +17,10 @@ The Maven wrapper downloads the pinned Maven version on its first run, so a sepa
 
 The authentication screen displays the AM Hotel Groups logo for sign-in, registration, and initial setup. It includes a confirmed Quit action and adapts to resizable windows. On the first launch, create the initial administrator account. The application displays a generated referral key after setup; use its copy button before closing that screen. Later accounts need the key, a username, and a password, and can select either the receptionist or administrator role.
 
+## Scene Builder layout
+
+`src/main/resources/com/amhotel/view/authentication.fxml` is an editable FXML layout for the authentication screen. Open it directly in JavaFX Scene Builder. It is a visual starting point and is not currently loaded by the running application; the live screens are still built in Java.
+
 The current application version is `0.9` and is maintained in `src/main/resources/version-info.properties`; application features read it through the shared version utility and display it as `v0.9`. Keep the Maven project version in `pom.xml` synchronized with the manifest. The test suite checks for drift; update both in the same commit when cutting a release.
 
 **Referral-key note:** The key is reusable. Anyone who has it can create an account and choose Administrator, so share it only with trusted users. The key is encrypted for later display and remains available through the developer console after signing in. An administrator can generate a replacement from the Finance & Rates tab; that immediately invalidates the old key, and the replacement includes a copy button.

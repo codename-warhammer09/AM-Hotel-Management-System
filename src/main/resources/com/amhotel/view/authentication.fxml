@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.geometry.Pos?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21.0.4"
+            xmlns:fx="http://javafx.com/fxml/1"
+            prefHeight="760.0" prefWidth="1050.0"
+            style="-fx-background-color: #f3f5f8;">
+    <padding>
+        <Insets top="24.0" right="24.0" bottom="24.0" left="24.0"/>
+    </padding>
+    <top>
+        <VBox alignment="CENTER" spacing="8.0">
+            <padding>
+                <Insets bottom="20.0"/>
+            </padding>
+            <Label text="AM HOTEL GROUPS"
+                   style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #526579;"/>
+            <Label text="AM HOTEL MANAGEMENT SYSTEM"
+                   style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #17324d;"/>
+            <Label text="A shared desk for the front office and hotel administration"
+                   style="-fx-font-size: 14px; -fx-text-fill: #526579;"/>
+        </VBox>
+    </top>
+    <center>
+        <ScrollPane fitToWidth="true" fitToHeight="true"
+                    hbarPolicy="NEVER"
+                    style="-fx-background-color: transparent; -fx-background: transparent;">
+            <content>
+                <StackPane alignment="TOP_CENTER">
+                    <TabPane maxWidth="560.0" prefWidth="560.0">
+                        <tabs>
+                            <Tab text="Sign In" closable="false">
+                                <content>
+                                    <VBox spacing="16.0"
+                                          style="-fx-background-color: white; -fx-background-radius: 8px;">
+                                        <padding>
+                                            <Insets top="28.0" right="28.0" bottom="28.0" left="28.0"/>
+                                        </padding>
+                                        <VBox spacing="12.0">
+                                            <VBox spacing="5.0">
+                                                <Label text="Username"/>
+                                                <TextField promptText="Username" accessibleText="Username"/>
+                                            </VBox>
+                                            <VBox spacing="5.0">
+                                                <Label text="Password"/>
+                                                <PasswordField promptText="Password" accessibleText="Password"/>
+                                            </VBox>
+                                        </VBox>
+                                        <Button maxWidth="Infinity" text="Sign in"
+                                                style="-fx-background-color: #17324d; -fx-text-fill: white;"/>
+                                        <Label text="Sign-in status appears here."
+                                               wrapText="true"
+                                               style="-fx-text-fill: #526579;"/>
+                                    </VBox>
+                                </content>
+                            </Tab>
+                            <Tab text="Create Account" closable="false">
+                                <content>
+                                    <VBox spacing="14.0"
+                                          style="-fx-background-color: white; -fx-background-radius: 8px;">
+                                        <padding>
+                                            <Insets top="24.0" right="28.0" bottom="24.0" left="28.0"/>
+                                        </padding>
+                                        <VBox spacing="12.0">
+                                            <VBox spacing="5.0">
+                                                <Label text="Username"/>
+                                                <TextField promptText="Username" accessibleText="Username"/>
+                                            </VBox>
+                                            <VBox spacing="5.0">
+                                                <Label text="Password (at least 8 characters)"/>
+                                                <PasswordField promptText="At least 8 characters"
+                                                               accessibleText="Password"/>
+                                            </VBox>
+                                            <VBox spacing="5.0">
+                                                <Label text="Confirm password"/>
+                                                <PasswordField promptText="Re-enter password"
+                                                               accessibleText="Confirm password"/>
+                                            </VBox>
+                                            <VBox spacing="5.0">
+                                                <Label text="Referral key"/>
+                                                <PasswordField promptText="Referral key"
+                                                               accessibleText="Referral key"/>
+                                            </VBox>
+                                            <VBox spacing="5.0">
+                                                <Label text="Account role"/>
+                                                <ComboBox maxWidth="Infinity" promptText="Select a role"/>
+                                            </VBox>
+                                        </VBox>
+                                        <Button maxWidth="Infinity" text="Create account"
+                                                style="-fx-background-color: #17324d; -fx-text-fill: white;"/>
+                                        <Label text="Account creation status appears here."
+                                               wrapText="true"
+                                               style="-fx-text-fill: #526579;"/>
+                                    </VBox>
+                                </content>
+                            </Tab>
+                        </tabs>
+                    </TabPane>
+                </StackPane>
+            </content>
+        </ScrollPane>
+    </center>
+    <bottom>
+        <HBox alignment="CENTER_RIGHT">
+            <padding>
+                <Insets top="12.0"/>
+            </padding>
+            <Button text="Quit application"
+                    style="-fx-background-color: white; -fx-text-fill: #17324d; -fx-border-color: #b7c5d3;"/>
+        </HBox>
+    </bottom>
+</BorderPane>
