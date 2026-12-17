@@ -40,13 +40,19 @@ public final class AuthenticationView extends BorderPane {
         this.onFirstSetup = onFirstSetup;
         this.onQuit = onQuit;
         setPadding(new Insets(24));
-        setStyle("-fx-background-color: #f3f5f8;");
+
+        // Load css file
+        getStylesheets().add(getClass().getResource("/com/amhotel/view/css/authentication.css").toExternalForm());
+
+        getStyleClass().add("authentication-background");
 
         Label title = new Label("AM HOTEL MANAGEMENT SYSTEM");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #17324d;");
-        Label subtitle = new Label("A shared desk for the front office and hotel administration");
-        subtitle.setStyle("-fx-font-size: 14px; -fx-text-fill: #526579;");
-        VBox heading = new VBox(8, BrandLogo.create(270), title, subtitle);
+        title.getStyleClass().add("title-label");
+
+        Label subtitle = new Label("Manage guest stays and hotel operations in one place.");
+        subtitle.getStyleClass().add("subtitle-label");
+
+        VBox heading = new VBox(8, BrandLogo.create(200), title, subtitle);
         heading.setAlignment(Pos.CENTER);
         heading.setPadding(new Insets(0, 0, 20, 0));
         setTop(heading);
@@ -57,20 +63,22 @@ public final class AuthenticationView extends BorderPane {
         } else {
             content = buildFirstAdministratorForm();
         }
+
         StackPane contentFrame = new StackPane(content);
         contentFrame.setAlignment(Pos.TOP_CENTER);
+
         ScrollPane forms = new ScrollPane(contentFrame);
         forms.setFitToWidth(true);
-        forms.setFitToHeight(true);
+        forms.setFitToHeight(false);
         forms.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        forms.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
+        forms.getStyleClass().add("forms");
         setCenter(forms);
 
         Button quit = new Button("Quit application");
         quit.setAccessibleHelp("Close AM Hotel Management System.");
         quit.setOnAction(event -> this.onQuit.run());
-        quit.setStyle("-fx-background-color: white; -fx-text-fill: #17324d; "
-                + "-fx-border-color: #b7c5d3; -fx-border-radius: 5px; -fx-background-radius: 5px;");
+        quit.getStyleClass().add("white-button");
+
         HBox footer = new HBox(quit);
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(12, 0, 0, 0));
@@ -79,10 +87,14 @@ public final class AuthenticationView extends BorderPane {
 
     private TabPane buildAccountTabs() {
         TabPane tabs = new TabPane();
+        tabs.getStyleClass().add("tabs");
+
         Tab signIn = new Tab("Sign In", buildSignInForm());
         signIn.setClosable(false);
+
         Tab createAccount = new Tab("Create Account", buildRegistrationForm());
         createAccount.setClosable(false);
+
         tabs.getTabs().setAll(signIn, createAccount);
         tabs.setMaxWidth(560);
         return tabs;
@@ -91,6 +103,7 @@ public final class AuthenticationView extends BorderPane {
     private VBox buildFirstAdministratorForm() {
         TextField username = new TextField();
         username.setPromptText("Administrator username");
+
         PasswordField password = new PasswordField();
         password.setPromptText("At least 8 characters");
         PasswordField confirmPassword = new PasswordField();
@@ -118,13 +131,13 @@ public final class AuthenticationView extends BorderPane {
         Label note = new Label("The first account is the initial administrator. A reusable referral key will be generated "
                 + "after setup; anyone holding it can create an account and select either role.");
         note.setWrapText(true);
-        note.setStyle("-fx-text-fill: #526579;");
+        note.setMaxWidth(Double.MAX_VALUE);
         VBox form = new VBox(16, fields, create, message, note);
+        form.getStyleClass().add("auth-form");
         form.setPadding(new Insets(28));
         form.setMaxWidth(560);
         form.setPrefWidth(560);
         Platform.runLater(username::requestFocus);
-        form.setStyle(cardStyle());
         return form;
     }
 
@@ -148,10 +161,10 @@ public final class AuthenticationView extends BorderPane {
             }
         });
         VBox form = new VBox(16, fields, signIn, message);
+        form.getStyleClass().add("auth-form");
         form.setPadding(new Insets(28));
         form.setMaxWidth(Double.MAX_VALUE);
         Platform.runLater(username::requestFocus);
-        form.setStyle(cardStyle());
         return form;
     }
 
@@ -196,11 +209,11 @@ public final class AuthenticationView extends BorderPane {
         Label note = new Label("The referral key is reusable. Every new account must supply it and may choose "
                 + "Administrator. Only share the key with people trusted to manage the hotel.");
         note.setWrapText(true);
-        note.setStyle("-fx-text-fill: #526579;");
+        note.setMaxWidth(Double.MAX_VALUE);
         VBox form = new VBox(14, fields, create, message, note);
+        form.getStyleClass().add("auth-form");
         form.setPadding(new Insets(24));
         form.setMaxWidth(Double.MAX_VALUE);
-        form.setStyle(cardStyle());
         return form;
     }
 
@@ -212,6 +225,7 @@ public final class AuthenticationView extends BorderPane {
             label.setLabelFor(controls[i]);
             controls[i].setAccessibleHelp(labels[i]);
             controls[i].setMaxWidth(Double.MAX_VALUE);
+            controls[i].getStyleClass().add("auth-field");
             fields.getChildren().add(new VBox(5, label, controls[i]));
         }
         return fields;
@@ -220,6 +234,8 @@ public final class AuthenticationView extends BorderPane {
     private static Label statusLabel() {
         Label label = new Label();
         label.setWrapText(true);
+        label.setMaxWidth(Double.MAX_VALUE);
+        label.getStyleClass().add("status-label");
         label.setStyle("-fx-text-fill: #a33b32;");
         return label;
     }
@@ -227,13 +243,8 @@ public final class AuthenticationView extends BorderPane {
     private static Button primaryButton(String text) {
         Button button = new Button(text);
         button.setDefaultButton(true);
-        button.setStyle("-fx-background-color: #17324d; -fx-text-fill: white; -fx-font-weight: bold;");
+        button.getStyleClass().add("black-button");
         return button;
-    }
-
-    private static String cardStyle() {
-        return "-fx-background-color: white; -fx-background-radius: 10px; "
-                + "-fx-border-color: #d7e0e8; -fx-border-radius: 10px;";
     }
 
     private static javafx.scene.control.ListCell<UserRole> roleCell() {

@@ -7,13 +7,11 @@ import com.amhotel.repository.ApplicationLogRepository;
 import com.amhotel.repository.ConsoleRepository;
 import com.amhotel.repository.EncryptedHotelRepository;
 import com.amhotel.repository.PerformanceRepository;
-import com.amhotel.repository.ThemePreferenceRepository;
 import com.amhotel.service.AccountService;
 import com.amhotel.service.DeveloperConsoleService;
 import com.amhotel.service.PerformanceService;
 import com.amhotel.service.RegistrationResult;
 import com.amhotel.service.Session;
-import com.amhotel.service.ThemePreferenceService;
 import com.amhotel.view.AuthenticationView;
 import com.amhotel.view.DashboardView;
 import com.amhotel.view.DeveloperConsoleView;
@@ -52,7 +50,6 @@ public final class ApplicationController {
     private final PerformanceService performanceService;
     private final DeveloperConsoleService developerConsole;
     private final ApplicationLogRepository applicationLog;
-    private final ThemePreferenceService themePreferences;
     private Session session;
     private HotelState hotel;
     private String latestReferralKey;
@@ -66,8 +63,6 @@ public final class ApplicationController {
         hotelRepository = new EncryptedHotelRepository(dataDirectory.resolve("hotel-state.bin"));
         applicationLog = new ApplicationLogRepository(dataDirectory.resolve("logs"));
         applicationLog.beginSession();
-        themePreferences = new ThemePreferenceService(
-                new ThemePreferenceRepository(dataDirectory.resolve("user-preferences.properties")));
         performanceService = new PerformanceService(
                 new PerformanceRepository(dataDirectory.resolve("user-performance.properties")),
                 userHome.resolve("Documents"));
@@ -156,7 +151,7 @@ public final class ApplicationController {
         DashboardView view = new DashboardView(state, activeSession, this::saveHotel, this::logOut,
                 this::rotateReferralKey, this::recordActivity, performanceService,
                 accountService::getAccountSummaries, accountService::authenticateAdministrator,
-                this::recordAudit, themePreferences);
+                this::recordAudit);
         applicationLog.appendAction(activeSession.getUsername(), "USER_SIGNED_IN",
                 "Role " + activeSession.getRole().name());
         if (session != null) {

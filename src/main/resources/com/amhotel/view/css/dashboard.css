@@ -1,0 +1,168 @@
+@font-face {
+    font-family: "plus jakarta sans";
+    src: url("../fonts/Plus_Jakarta_Sans/static/PlusJakartaSans-Regular.ttf");
+}
+
+@font-face {
+    font-family: "plus jakarta sans bold";
+    src: url("../fonts/Plus_Jakarta_Sans/static/PlusJakartaSans-Bold.ttf");
+}
+
+.dashboard-root {
+    -fx-background-color: #14191f;
+    -fx-font-family: "plus jakarta sans";
+}
+
+.dashboard-root .label {
+    -fx-text-fill: #fff6e3;
+}
+
+.dashboard-root .dashboard-title,
+.dashboard-root .dashboard-emphasis,
+.dashboard-root .dashboard-summary,
+.dashboard-root .dashboard-tier-heading,
+.dashboard-root .dashboard-card-title {
+    -fx-font-family: "plus jakarta sans bold";
+    -fx-text-fill: #fff6e3;
+}
+
+.dashboard-root .dashboard-subtitle {
+    -fx-text-fill: #fff6e3;
+}
+
+.dashboard-root .dashboard-title {
+    -fx-font-size: 20px;
+}
+
+.dashboard-root .dashboard-emphasis,
+.dashboard-root .dashboard-summary {
+    -fx-font-size: 14px;
+}
+
+.dashboard-root .dashboard-tier-heading {
+    -fx-padding: 7 0 2 0;
+}
+
+.dashboard-root .dashboard-card {
+    -fx-background-color: #fff6e3;
+    -fx-background-radius: 10px;
+    -fx-border-color: #fff6e3;
+    -fx-border-radius: 10px;
+}
+
+.dashboard-root .dashboard-card .label,
+.dashboard-root .dashboard-card .check-box {
+    -fx-text-fill: #14191f;
+}
+
+.dashboard-root .dashboard-card-title {
+    -fx-font-size: 15px;
+    -fx-text-fill: #14191f;
+}
+
+.dashboard-root .text-field,
+.dashboard-root .text-area,
+.dashboard-root .combo-box-base,
+.dashboard-root .date-picker,
+.dashboard-root .list-view,
+.dashboard-root .table-view {
+    -fx-background-color: #14191f;
+    -fx-control-inner-background: #14191f;
+    -fx-text-fill: #fff6e3;
+    -fx-prompt-text-fill: #fff6e3;
+    -fx-border-color: #fff6e3;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+
+.dashboard-root .combo-box .list-cell {
+    -fx-background-color: #14191f;
+    -fx-text-fill: #fff6e3;
+}
+
+.dashboard-root .combo-box .list-cell:filled:selected,
+.dashboard-root .combo-box .list-cell:filled:hover {
+    -fx-background-color: #fff6e3;
+    -fx-text-fill: #14191f;
+}
+
+.dashboard-root .text-area .content {
+    -fx-background-color: #14191f;
+}
+
+.dashboard-root .button,
+.dashboard-root .primary-button {
+    -fx-background-color: #14191f;
+    -fx-font-family: "plus jakarta sans bold";
+    -fx-text-fill: #fff6e3;
+    -fx-font-size: 15px;
+    -fx-border-color: #14191f;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+}
+
+.dashboard-root .tab-pane {
+    -fx-background-color: #14191f;
+}
+
+.dashboard-root .tab-header-area {
+    -fx-background-color: #14191f;
+    -fx-padding: 0 0 10px 0;
+}
+
+.dashboard-root .tab-header-background {
+    -fx-background-color: #14191f;
+}
+
+.dashboard-root .tab-content-area {
+    -fx-background-color: #14191f;
+}
+
+.dashboard-root .tab-header-area .tab,
+.dashboard-root .tab-header-area .tab:selected {
+    -fx-background-color: #fff6e3;
+    -fx-background-radius: 10px;
+    -fx-background-insets: 0 4 0 0;
+    -fx-border-color: #fff6e3;
+    -fx-border-radius: 10px;
+    -fx-border-insets: 0 4 0 0;
+}
+
+.dashboard-root .tab-header-area .tab .tab-label {
+    -fx-font-family: "plus jakarta sans bold";
+    -fx-text-fill: #14191f;
+}
+
+.dashboard-root .dashboard-scroll,
+.dashboard-root .scroll-pane,
+.dashboard-root .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.dashboard-root .table-view .column-header-background,
+.dashboard-root .table-view .column-header,
+.dashboard-root .table-view .filler {
+    -fx-background-color: #fff6e3;
+}
+
+.dashboard-root .table-view .column-header .label {
+    -fx-text-fill: #14191f;
+}
+
+.dashboard-root .table-view .table-cell {
+    -fx-text-fill: #fff6e3;
+}
+
+.dashboard-root .table-row-cell {
+    -fx-background-color: #14191f;
+    -fx-border-color: #fff6e3;
+}
+
+.dashboard-root .table-row-cell:odd {
+    -fx-background-color: derive(#14191f, 8%);
+}
+
+.dashboard-root .table-row-cell:selected {
+    -fx-background-color: #39485c;
+}
+
