@@ -1,8 +1,7 @@
 package com.amhotel.view;
 
 import com.amhotel.util.BrandingAssets;
-import javafx.geometry.Insets;
-import javafx.geometry.Rectangle2D;
+import javafx.scene.Parent;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
@@ -10,23 +9,21 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 
 final class BrandLogo {
-    private BrandLogo() {
-    }
+    private BrandLogo() {}
 
     static Node create(double width) {
         var resource = BrandingAssets.logoResource();
         if (resource != null) {
             Image image = new Image(resource.toExternalForm());
-            if (!image.isError() && image.getWidth() >= 445 && image.getHeight() >= 365) {
+            if (!image.isError() && image.getWidth() > 0 && image.getHeight() > 0) {
                 ImageView imageView = new ImageView(image);
-                imageView.setViewport(new Rectangle2D(75, 175, 370, 190));
                 imageView.setFitWidth(width);
+                imageView.setFitHeight(width);
                 imageView.setPreserveRatio(true);
                 imageView.setSmooth(true);
                 imageView.setAccessibleText("AM Hotel Groups logo");
                 StackPane frame = new StackPane(imageView);
-                frame.setPadding(new Insets(8));
-                frame.setStyle("-fx-background-color: white; -fx-background-radius: 8px;");
+                frame.setStyle("-fx-background-color: #fff6e3; -fx-background-radius: 10px;");
                 frame.setAccessibleText("AM Hotel Groups logo");
                 return frame;
             }

@@ -1,0 +1,113 @@
+@font-face {
+    font-family: "plus jakarta sans";
+    src: url("../fonts/Plus_Jakarta_Sans/static/PlusJakartaSans-Regular.ttf");
+}
+
+@font-face {
+    font-family: "plus jakarta sans bold";
+    src: url("../fonts/Plus_Jakarta_Sans/static/PlusJakartaSans-Bold.ttf");
+}
+
+.authentication-background {
+    -fx-background-color: #14191f;
+}
+
+.title-label {
+    -fx-font-family: "plus jakarta sans bold";
+    -fx-text-fill: #fff6e3;
+    -fx-font-size: 25px;
+}
+
+.subtitle-label {
+    -fx-font-family: "plus jakarta sans";
+    -fx-text-fill: #fff6e3;
+    -fx-font-size: 15px;
+}
+
+.forms {
+    -fx-background: transparent;
+    -fx-background-color: transparent;
+}
+
+.auth-form {
+    -fx-background-color: #fff6e3;
+    -fx-border-color: #fff6e3;
+    -fx-border-width: 1px;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+}
+
+.auth-form .label {
+    -fx-font-family: "plus jakarta sans bold";
+    -fx-text-fill: #14191f;
+}
+
+.auth-form .auth-field {
+    -fx-background-color: #14191f;
+    -fx-control-inner-background: #14191f;
+    -fx-text-fill: #fff6e3;
+    -fx-prompt-text-fill: #fff6e3;
+    -fx-border-color: #fff6e3;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+
+.auth-form .combo-box .list-cell {
+    -fx-background-color: #14191f;
+    -fx-text-fill: #fff6e3;
+}
+
+.auth-form .combo-box .list-cell:filled:selected,
+.auth-form .combo-box .list-cell:filled:hover {
+    -fx-background-color: #fff6e3;
+    -fx-text-fill: #14191f;
+}
+
+.tabs {
+    -fx-background-color: #14191f;
+}
+
+.tabs .tab-header-area {
+    -fx-background-color: #14191f;
+    -fx-padding: 0 0 10px 0;
+}
+
+.tabs .tab-header-background,
+.tabs .tab-content-area {
+    -fx-background-color: #14191f;
+}
+
+.tabs .tab-header-area .tab,
+.tabs .tab-header-area .tab:selected {
+    -fx-background-color: #fff6e3;
+    -fx-background-radius: 10px;
+    -fx-background-insets: 0 4 0 0;
+    -fx-border-color: #fff6e3;
+    -fx-border-radius: 10px;
+    -fx-border-insets: 0 4 0 0;
+}
+
+.tabs .tab-header-area .tab .tab-label {
+    -fx-font-family: "plus jakarta sans bold";
+    -fx-text-fill: #14191f;
+}
+
+.black-button {
+    -fx-background-color: #14191f;
+    -fx-font-family: "plus jakarta sans bold";
+    -fx-text-fill: #fff6e3;
+    -fx-font-size: 15px;
+    -fx-border-color: #14191f;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+}
+
+.white-button {
+    -fx-background-color: #fff6e3;
+    -fx-font-family: "plus jakarta sans bold";
+    -fx-text-fill: #14191f;
+    -fx-font-size: 15px;
+    -fx-border-color: #fff6e3;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+}

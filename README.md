@@ -32,7 +32,7 @@ The current application version is `0.9.1` and is maintained in `src/main/resour
 - **Guest directory:** search saved active and completed stays by partial name or exact ID/passport number.
 - **Staff and finance:** administrators can update department headcounts/salaries, room-tier prices, and fixed/utility costs; payroll and the operating P&L are recalculated from those values.
 - **Add-ons and estimates:** add meal, laundry, or airport-transfer line items to an invoice, or estimate charges for an active guest.
-- **Preferences:** select a light or dark dashboard theme. The preference is saved per local username and restored at sign-in; the developer console keeps its own styling.
+- **Preferences:** the tab is reserved for future settings; the dashboard uses a fixed dark theme matching the authentication palette.
 - **User performance:** administrators can view current-week check-ins and completed invoices by account, see receptionists with activity that week, and export the same information as branded Markdown reports. Reports include the logo and an ASCII brand fallback.
 
 ## Developer console and reports
@@ -66,4 +66,4 @@ The initial setup uses 50 Standard rooms at Rs. 2,000/night, 30 Deluxe rooms at 
 - `com.amhotel.controller` and `com.amhotel.view` — JavaFX navigation and role-aware screens.
 - `com.amhotel.exception` — clear account and persistence failures.
 
-The local data directory is `%USERPROFILE%\.am-hotel-management-system`. Hotel records are serialized and protected with AES-GCM. Passwords are stored as salted PBKDF2 verifiers; the account registry contains the minimum metadata needed to verify a login and unlock the hotel data key. User-performance activity and per-user dashboard preferences are kept separately from encrypted guest records so month-end reports can be generated before sign-in and themes can be restored at login.
+The local data directory is `%USERPROFILE%\.am-hotel-management-system`. Hotel records are serialized and protected with AES-GCM. Passwords are stored as salted PBKDF2 verifiers; the account registry contains the minimum metadata needed to verify a login and unlock the hotel data key. User-performance activity is kept separately from encrypted guest records so month-end reports can be generated before sign-in.
