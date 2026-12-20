@@ -41,7 +41,7 @@ The implementation is organized into five main package roles:
 
 - Maven project group `com.amhotel`
 - Artifact `am-hotel-management-system`
-- Version `0.9.1`
+- Version `0.9.5`
 - Java compiler release 25
 - JavaFX version 21.0.4
 - JavaFX controls and JavaFX FXML dependencies
