@@ -15,7 +15,7 @@ The AM Hotel Management System is a local, desktop JavaFX hotel operations appli
 - Fixed-cost and utility-cost management
 - Room prices and P&L calculations
 - Weekly and monthly staff-performance reports
-- Per-user light/dark dashboard preferences
+- Preferences tab reserved for future settings
 - Application audit logs
 - A protected developer console
 - Account referral-key rotation
@@ -78,7 +78,7 @@ The launch chain is:
 2. `Main` calls `Application.launch(HotelApplication.class, args)`.
 3. JavaFX constructs `HotelApplication`.
 4. `HotelApplication.start(Stage)` creates `ApplicationController`.
-5. `ApplicationController` begins the application action log and creates account, hotel, performance, theme, and developer-console services.
+5. `ApplicationController` begins the application action log and creates account, hotel, performance, and developer-console services.
 6. `ApplicationController.showAuthentication()` creates the authentication scene.
 7. `AuthenticationView` asks `AccountService` whether the account registry exists.
 8. On sign-in or setup, the controller loads or creates the hotel and replaces the scene with `DashboardView`.
@@ -118,7 +118,7 @@ src/com/amhotel/
   service/
   view/
 
-src/main/resources/com/amhotel/view/dashboard.css
+src/main/resources/com/amhotel/view/css/dashboard.css
 src/test/java/com/amhotel/
   controller/
   repository/
@@ -842,18 +842,6 @@ Methods:
 
 See the account-security section. It implements `AutoCloseable`.
 
-### `ThemePreferenceService`
-
-Methods:
-
-- `getTheme(username)`
-- `setTheme(username, theme)`
-
-Theme enum values:
-
-- `LIGHT`
-- `DARK`
-
 ### `DeveloperConsoleService`
 
 It receives callbacks instead of directly controlling UI or local storage.
@@ -1007,12 +995,6 @@ Data fields:
 
 Events, latest timestamp, and reported month are durable. The repository validates event count in the range 0–1 million.
 
-### `ThemePreferenceRepository`
-
-Stores `theme.<username>=LIGHT|DARK` in `user-preferences.properties`.
-
-Missing or unknown username defaults to light.
-
 ### `ApplicationLogRepository`
 
 Creates one timestamped unlimited application log per launch in:
@@ -1095,7 +1077,6 @@ Fields include:
 - `PerformanceService`
 - `DeveloperConsoleService`
 - `ApplicationLogRepository`
-- `ThemePreferenceService`
 - Current `Session`
 - Current `HotelState`
 - Latest referral key
@@ -1130,8 +1111,7 @@ Key methods:
 - `showError(...)`
 - `close()`
 
-`display(...)` wraps every screen in a `StackPane`, overlays `DeveloperConsoleView`, listens for typed/physical tilde keys, and handles Escape.
-It clamps the initial window dimensions to the primary screen's available visual bounds.
+`display(...)` wraps every screen in a `StackPane`, overlays `DeveloperConsoleView`, listens for typed/physical tilde keys, and handles Escape. It clamps the initial window dimensions to the primary screen's available visual bounds.
 
 `saveHotel()` copies the session key and clears the copy after repository save/load.
 
@@ -1313,14 +1293,7 @@ The table shows guest, room, ID, contact, arrival, departure/active state, and i
 
 ### Preferences tab
 
-Stores a theme per username. Default without saved preference is light.
-
-Applying a dark theme:
-
-- Saves preference
-- Adds `theme-dark`
-- Refreshes room matrix colors
-- Records an audit event
+The tab remains available as a placeholder for future settings. The dashboard uses a fixed dark appearance matching the authentication palette.
 
 ### Staff tab
 
@@ -1524,7 +1497,7 @@ It deletes:
 - `accounts.properties`
 - `hotel-state.bin`
 - `user-performance.properties`
-- `user-preferences.properties`
+- Legacy `user-preferences.properties`, if present
 - UUID temporary variants of those files
 - Generated weekly/monthly application Markdown reports
 
@@ -1649,13 +1622,6 @@ Tests:
 - Unlimited 105-entry session log
 - Distinct file creation for two launches at the same fixed instant
 
-### `ThemePreferenceRepositoryTest`
-
-Tests:
-
-- Saving dark per user
-- Defaulting another user to light
-
 ## 21. Complete file-by-file source index
 
 ### Entry and application lifecycle
@@ -1709,7 +1675,6 @@ Tests:
 | `DeveloperConsoleService.java` | Console command policy | Authenticate, execute, passcode, logging |
 | `PerformanceService.java` | Activity and Markdown reports | Weekly rows, rollover, report cleanup |
 | `ReportBranding.java` | Markdown logo and text fallback | Copy bundled logo, render accessible brand header |
-| `ThemePreferenceService.java` | Per-user theme API | Get/set theme |
 
 ### Shared branding utilities
 
@@ -1728,7 +1693,6 @@ Tests:
 | `CryptoSupport.java` | Cryptographic primitives | Salt/key derivation/AES-GCM/comparison |
 | `EncryptedHotelRepository.java` | Encrypted Java object storage | Envelope, allowlist, validation |
 | `PerformanceRepository.java` | Activity properties storage | Event/data records, load/save |
-| `ThemePreferenceRepository.java` | Theme properties storage | Load/save, light default |
 | `ApplicationLogRepository.java` | Timestamped unlimited logs | Begin session, append action |
 | `ConsoleRepository.java` | Developer passcode and rolling logs | Verify/set passcode, append incidents |
 
@@ -1747,7 +1711,7 @@ Tests:
 
 | File | Responsibility |
 |---|---|
-| `src/main/resources/com/amhotel/view/dashboard.css` | Light/dark dashboard CSS |
+| `src/main/resources/com/amhotel/view/css/dashboard.css` | Fixed dark dashboard styling using the shared authentication palette |
 | `src/main/resources/com/amhotel/view/brand/AM.png` | Bundled AM Hotel Groups logo used by authentication, invoices, and generated reports |
 | `src/main/resources/version-info.properties` | Canonical application version manifest |
 | `ApplicationVersion.java` | Shared reader for the canonical version manifest |
@@ -1772,7 +1736,6 @@ Tests:
 | `PerformanceServiceTest.java` | Weekly counts, monthly rollover, report logo/fallback, report cleanup |
 | `ConsoleRepositoryTest.java` | Default/replacement passcode and 100-line rollover |
 | `ApplicationLogRepositoryTest.java` | Timestamped unlimited launch logs |
-| `ThemePreferenceRepositoryTest.java` | Per-user themes and light default |
 
 ## 23. Complete method-level implementation appendix
 
@@ -1830,7 +1793,7 @@ This section expands the file index into a method-by-method explanation. It incl
 
 **Fields and constructor dependencies**
 
-The final controller owns the primary `Stage`, account service, hotel repository, performance service, developer-console service, application log, theme service, current session, current hotel state, latest referral key, and rollover flag.
+The final controller owns the primary `Stage`, account service, hotel repository, performance service, developer-console service, application log, current session, current hotel state, latest referral key, and rollover flag.
 
 The constructor:
 
@@ -1839,12 +1802,11 @@ The constructor:
 - Creates an `accounts.properties` account repository.
 - Creates `hotel-state.bin` hotel repository.
 - Begins an application log under `.am-hotel-management-system/logs`.
-- Creates a theme repository under `user-preferences.properties`.
 - Creates a performance repository under `user-performance.properties`.
 - Sets report output below `Documents/AM Reports`.
 - Creates a separate `.am-hotel-management-system-console` directory for console data.
 - Configures callbacks that allow `DeveloperConsoleService` to access signed-in state without depending on JavaFX.
-- Sets the window title, resizability, and minimum dimensions based on available screen bounds.
+- Sets the window title, enables resizing, and derives minimum dimensions from the primary screen's available visual bounds.
 
 **Method: `showAuthentication()`**
 
@@ -1917,8 +1879,8 @@ The constructor:
 - Creates a `Scene` with the requested dimensions.
 - Adds a `KEY_TYPED` event filter for tilde.
 - Adds a `KEY_PRESSED` event filter for Escape and tilde.
-- Installs the scene on the stage and shows/centers it.
-- Uses `Platform.runLater(stage::centerOnScreen)` for a second centering pass.
+- Sets stage width and height to the requested dimensions, clamped to 92% of the screen's available visual bounds and the stage minimums.
+- Shows the stage, centers it, and schedules a second centering pass with `Platform.runLater`.
 
 **Static: `isDeveloperConsoleShortcut(KeyEvent)`**
 
@@ -2344,13 +2306,6 @@ The constructor:
 - `toInvoiceLine()` creates quantity 1.
 - `toString()` formats two decimals using default locale in `String.format`; UI code adds it to a checkbox.
 
-#### `ThemePreferenceService.java`
-
-- Holds repository.
-- `getTheme(username)` simply delegates load.
-- `setTheme(username, Theme)` simply delegates save.
-- `Theme` enum contains `LIGHT` and `DARK`.
-
 #### `DeveloperConsoleService.java`
 
 - Stores many `Supplier`, `BooleanSupplier`, `Runnable`, and `BiConsumer` callbacks plus optional `Clock`.
@@ -2601,26 +2556,6 @@ The constructor:
 - Writes optional timestamps only when non-null.
 - Uses UUID temporary file and atomic replacement.
 
-#### `ThemePreferenceRepository.java`
-
-**`load(username)`**
-
-- Loads properties.
-- Missing key returns `LIGHT`.
-- Invalid enum text becomes `PersistenceException`.
-
-**`save(username, theme)`**
-
-- Validates theme.
-- Loads existing properties so other users remain.
-- Writes `theme.<trimmedUsername>`.
-- Uses UUID temporary file and atomic replacement.
-
-**Private `key`**
-
-- Rejects null/blank username.
-- Prefixes key with `theme.`.
-
 #### `ApplicationLogRepository.java`
 
 - `FILE_TIME` format includes nanosecond field.
@@ -2849,16 +2784,7 @@ The constructor:
 
 **`buildPreferences()`**
 
-- Uses `ComboBox<String>` for Light/Dark.
-- Applies theme service.
-- Records audit.
-- Calls `applyTheme`.
-- Refreshes room matrix colors.
-
-**`applyTheme()`**
-
-- Removes `theme-dark`.
-- Adds it for dark selected theme.
+- Retains the Preferences tab as a placeholder for future settings.
 
 **`showFinalizeInvoice(...)`**
 
@@ -2966,7 +2892,7 @@ The constructor:
 - `addOnChoices` makes one checkbox per enum value.
 - `selectedAddOns` reads `setUserData(service)` values.
 - `formatInvoicePreview` builds pre-checkout text without finalization metadata.
-- `roomColor` switches status and selected theme.
+- `roomColor` selects a fixed color for each room status.
 - `card` builds styled card VBox.
 - `formGrid` builds label/control GridPane.
 - `tab` creates nonclosable Tab.
@@ -3078,12 +3004,6 @@ All tests use JUnit Jupiter `@Test`, temporary directories, and JDK assertions. 
 - Two repository instances with identical fixed timestamp produce two distinct files.
 - No numbered rollover is present.
 
-#### `ThemePreferenceRepositoryTest.java`
-
-- Saves dark theme for `frontdesk`.
-- Verifies exact theme loads.
-- Verifies other username defaults to light.
-
 ### 23.8 Build and resource files
 
 #### `pom.xml`
@@ -3127,12 +3047,10 @@ All tests use JUnit Jupiter `@Test`, temporary directories, and JDK assertions. 
 
 - Root class is `.dashboard-root`.
 - Title/subtitle/summary/card/tier classes receive explicit styles.
-- Primary button has navy background and white text.
-- `.theme-dark` modifies root background and descendants.
-- Dark form controls use near-navy backgrounds and pale text.
-- Dark tab pane, card, table, scroll pane, and button states are separate.
+- Dashboard uses the dark charcoal/off-white authentication palette and Plus Jakarta Sans font.
+- Tabs, cards, fields, buttons, and the front-desk scroll pane have shared styles.
 - Table row selected state uses blue-gray highlight.
-- All CSS is loaded from `/com/amhotel/view/dashboard.css` in `DashboardView`.
+- All CSS is loaded from `/com/amhotel/view/css/dashboard.css` in `DashboardView`.
 
 ### 23.9 Exact local storage reference
 
@@ -3141,7 +3059,6 @@ All tests use JUnit Jupiter `@Test`, temporary directories, and JDK assertions. 
 | `%USERPROFILE%\.am-hotel-management-system\accounts.properties` | Java properties, Base64 binary fields | Account metadata, password verifiers, wrapped key, referral metadata |
 | `%USERPROFILE%\.am-hotel-management-system\hotel-state.bin` | AMHT magic/version/AES-GCM envelope | Java object serialization of hotel state inside ciphertext |
 | `%USERPROFILE%\.am-hotel-management-system\user-performance.properties` | Java properties | Plain activity metadata |
-| `%USERPROFILE%\.am-hotel-management-system\user-preferences.properties` | Java properties | Per-username light/dark selection |
 | `%USERPROFILE%\.am-hotel-management-system\logs\...txt` | Plain text | Unlimited application action audit |
 | `%USERPROFILE%\.am-hotel-management-system-console\developer-password.properties` | Java properties, salt/verifier | Developer passcode verifier |
 | `%USERPROFILE%\.am-hotel-management-system-console\AMHM Console Log - [N].txt` | Plain text | 100-line developer-console audit chunks |

@@ -18,8 +18,6 @@ import com.amhotel.service.HotelService;
 import com.amhotel.service.PerformanceService;
 import com.amhotel.service.PerformanceService.PerformanceRow;
 import com.amhotel.service.Session;
-import com.amhotel.service.ThemePreferenceService;
-import com.amhotel.service.ThemePreferenceService.Theme;
 import com.amhotel.repository.PerformanceRepository.Action;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.event.ActionEvent;
@@ -89,7 +87,6 @@ public final class DashboardView extends BorderPane {
     private final Supplier<List<AccountSummary>> accountSummaries;
     private final BiFunction<String, char[], AccountService.AdministratorApproval> authenticateAdministrator;
     private final BiConsumer<String, String> recordAudit;
-    private final ThemePreferenceService themePreferences;
     private final HotelService hotelService;
     private final GuestDirectoryService directory;
     private final GridPane roomGrid = new GridPane();
@@ -109,15 +106,12 @@ public final class DashboardView extends BorderPane {
     private TableView<PerformanceRow> performanceTable;
     private TableView<AccountSummary> activeReceptionistTable;
     private Label performancePeriod;
-    private Theme selectedTheme;
 
     public DashboardView(HotelState hotel, Session session, Runnable save, Runnable logOut,
-                         Supplier<String> rotateReferralKey, Consumer<Action> recordActivity,
-                         PerformanceService performanceService,
-                         Supplier<List<AccountSummary>> accountSummaries,
-                         BiFunction<String, char[], AccountService.AdministratorApproval> authenticateAdministrator,
-                         BiConsumer<String, String> recordAudit,
-                         ThemePreferenceService themePreferences) {
+        Supplier<String> rotateReferralKey, Consumer<Action> recordActivity, PerformanceService performanceService,
+        Supplier<List<AccountSummary>> accountSummaries, BiFunction<String, char[], 
+        AccountService.AdministratorApproval> authenticateAdministrator, BiConsumer<String, String> recordAudit)
+    {
         this.hotel = hotel;
         this.session = session;
         this.save = save;
@@ -128,15 +122,12 @@ public final class DashboardView extends BorderPane {
         this.accountSummaries = accountSummaries;
         this.authenticateAdministrator = authenticateAdministrator;
         this.recordAudit = recordAudit;
-        this.themePreferences = themePreferences;
-        selectedTheme = themePreferences.getTheme(session.getUsername());
         hotelService = new HotelService(hotel);
         directory = new GuestDirectoryService(hotel);
 
         setPadding(new Insets(18));
         getStyleClass().add("dashboard-root");
-        getStylesheets().add(getClass().getResource("/com/amhotel/view/dashboard.css").toExternalForm());
-        applyTheme();
+        getStylesheets().add(getClass().getResource("/com/amhotel/view/css/dashboard.css").toExternalForm());
         setTop(buildHeader());
         setCenter(buildTabs());
         refreshRoomMatrix();
@@ -147,56 +138,75 @@ public final class DashboardView extends BorderPane {
     private Node buildHeader() {
         Label title = new Label("AM HOTEL MANAGEMENT SYSTEM");
         title.getStyleClass().add("dashboard-title");
+        
         String roleName = session.getRole() == UserRole.ADMINISTRATOR ? "Administrator" : "Receptionist";
+        
         Label signedIn = new Label("Signed in as " + session.getUsername() + "  ·  " + roleName);
         signedIn.getStyleClass().add("dashboard-subtitle");
+        
         Button logout = new Button("Sign out");
+        logout.getStyleClass().add("white-button");
         logout.setOnAction(event -> logOut.run());
+        
         HBox right = new HBox(14, signedIn, logout);
         right.setAlignment(Pos.CENTER_RIGHT);
+        
         HBox header = new HBox(title, right);
         HBox.setHgrow(right, Priority.ALWAYS);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(0, 0, 18, 0));
+        
         return header;
     }
 
     private TabPane buildTabs() {
         TabPane tabs = new TabPane();
+        
         tabs.getTabs().add(tab("Front Desk", buildFrontDesk()));
         tabs.getTabs().add(tab("Room Matrix", buildRoomMatrix()));
         tabs.getTabs().add(tab("Guest Directory", buildGuestDirectory()));
         tabs.getTabs().add(tab("Preferences", buildPreferences()));
+        
         if (session.getRole() == UserRole.ADMINISTRATOR) {
             tabs.getTabs().add(tab("Staff", buildStaffManagement()));
             tabs.getTabs().add(tab("Finance & Rates", buildFinance()));
             tabs.getTabs().add(tab("User Performance", buildUserPerformance()));
+        
         }
         return tabs;
     }
 
-    private VBox buildFrontDesk() {
+    private Node buildFrontDesk() {
         ComboBox<String> roomType = new ComboBox<>();
         roomType.getItems().setAll("Standard", "Deluxe", "Luxury Suite");
         roomType.setValue("Standard");
+        
         DatePicker checkInDate = new DatePicker(LocalDate.now());
+        
         TextField guestName = new TextField();
         TextField contact = new TextField();
         TextField identification = new TextField();
+        
         GridPane checkInForm = formGrid(
-                new String[]{"Preferred room", "Check-in date", "Guest full name", "Contact number", "ID / passport"},
-                new Node[]{roomType, checkInDate, guestName, contact, identification});
+            new String[]{"Preferred room", "Check-in date", "Guest full name", "Contact number", "ID / passport"},
+            new Node[]{roomType, checkInDate, guestName, contact, identification}
+        );
+        
         Button checkIn = primaryButton("Check in guest");
         checkIn.setOnAction(event -> perform(() -> {
             Stay stay = hotelService.checkIn(roomType.getValue(),
-                    new com.amhotel.model.Guest(guestName.getText(), contact.getText(), identification.getText()),
-                    checkInDate.getValue());
+                new com.amhotel.model.Guest(guestName.getText(), contact.getText(), identification.getText()),
+                checkInDate.getValue()
+            );
             hotelService.persistOrRollback(save, () -> hotelService.rollbackCheckIn(stay));
             invoiceOutput.setText("Check-in complete. " + stay.getGuest().getFullName()
-                    + " is assigned to Room " + stay.getRoomNumber() + " (" + roomType.getValue() + ").");
+                + " is assigned to Room " + stay.getRoomNumber() + " (" + roomType.getValue() + ")."
+            );
+            
             guestName.clear();
             contact.clear();
             identification.clear();
+            
             try {
                 recordSuccessfulActivity(Action.CHECK_IN, "CHECK_IN", "Guest " + stay.getGuest().getFullName()
                         + " assigned to room " + stay.getRoomNumber() + " on "
@@ -210,59 +220,55 @@ public final class DashboardView extends BorderPane {
 
         TextField roomNumber = new TextField();
         roomNumber.setPromptText("Room number (1-100)");
+        
         DatePicker checkOutDate = new DatePicker(LocalDate.now());
+        
         HBox addOnChoices = addOnChoices();
+        
         GridPane checkOutForm = formGrid(
-                new String[]{"Room to check out", "Check-out date"},
-                new Node[]{roomNumber, checkOutDate});
+            new String[]{"Room to check out", "Check-out date"},
+            new Node[]{roomNumber, checkOutDate}
+        );
+        
         Button checkOut = primaryButton("Check out and prepare invoice");
         checkOut.setOnAction(event -> perform(() -> showFinalizeInvoice(roomNumber, checkOutDate, addOnChoices)));
 
         invoiceOutput.setEditable(false);
         invoiceOutput.setWrapText(true);
         invoiceOutput.setPrefRowCount(7);
+        
         VBox checkInCard = card("Guest check-in", checkInForm, checkIn);
+        
         VBox checkOutCard = card("Guest check-out", checkOutForm,
-                new Label("Optional add-on services"), addOnChoices, checkOut);
+            new Label("Optional add-on services"), addOnChoices, checkOut);
+        
         VBox outputCard = card("Latest invoice or desk update", invoiceOutput);
+        
         VBox content = new VBox(16, checkInCard, checkOutCard, outputCard);
         content.setPadding(new Insets(18));
-        return content;
+        
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setFitToHeight(false);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("dashboard-scroll");
+        
+        return scroll;
     }
 
     private Node buildPreferences() {
-        ComboBox<String> themeChoice = new ComboBox<>();
-        themeChoice.getItems().setAll("Light", "Dark");
-        themeChoice.setValue(selectedTheme == Theme.DARK ? "Dark" : "Light");
-        Button apply = primaryButton("Save theme preference");
-        Label message = new Label("Your choice is saved for this username and restored after your next sign-in.");
+        Label message = new Label("There are no configurable preferences available right now.");
         message.setWrapText(true);
-        apply.setOnAction(event -> perform(() -> {
-            Theme requested = "Dark".equals(themeChoice.getValue()) ? Theme.DARK : Theme.LIGHT;
-            themePreferences.setTheme(session.getUsername(), requested);
-            selectedTheme = requested;
-            applyTheme();
-            refreshRoomMatrix();
-            recordAudit.accept("THEME_UPDATED", requested.name());
-            message.setText("Theme preference saved.");
-        }));
-        VBox content = new VBox(14,
-                new Label("Dashboard appearance"),
-                new HBox(10, new Label("Theme"), themeChoice),
-                apply, message);
+        
+        VBox content = new VBox(14, card("Preferences", message));
         content.setPadding(new Insets(22));
+        
         return content;
-    }
-
-    private void applyTheme() {
-        getStyleClass().remove("theme-dark");
-        if (selectedTheme == Theme.DARK) {
-            getStyleClass().add("theme-dark");
-        }
     }
 
     private void showFinalizeInvoice(TextField roomNumberField, DatePicker checkOutDate, HBox addOnChoices) {
         int roomNumber = parseInt(roomNumberField.getText(), "Room number");
+        
         Stay stay = hotel.getRoom(roomNumber).getCurrentStay();
         if (stay == null) {
             throw new IllegalStateException("That room has no active guest.");
@@ -283,16 +289,19 @@ public final class DashboardView extends BorderPane {
 
         TextField expenseName = new TextField();
         expenseName.setPromptText("Expense name");
+        
         TextField expenseAmount = new TextField();
         expenseAmount.setPromptText("Amount (Rs.)");
+        
         Button addExpense = new Button("Add expense");
         addExpense.setOnAction(event -> perform(() -> {
             InvoiceLine line = new InvoiceLine(expenseName.getText(), 1,
-                    parseMoney(expenseAmount.getText(), "Expense amount"));
+                parseMoney(expenseAmount.getText(), "Expense amount"));
             expenses.getItems().add(line);
             expenseName.clear();
             expenseAmount.clear();
         }));
+
         Button removeExpense = new Button("Remove selected");
         removeExpense.setOnAction(event -> {
             int selected = expenses.getSelectionModel().getSelectedIndex();
@@ -300,34 +309,43 @@ public final class DashboardView extends BorderPane {
                 expenses.getItems().remove(selected);
             }
         });
+
         HBox expenseEntry = new HBox(8, expenseName, expenseAmount, addExpense, removeExpense);
+        
         HBox.setHgrow(expenseName, Priority.ALWAYS);
 
         TextField discount = new TextField("0");
         discount.setPromptText("Discount percentage");
+        
         TextArea preview = new TextArea();
         preview.setEditable(false);
         preview.setWrapText(true);
         preview.setPrefRowCount(16);
+        
         Label validationMessage = new Label();
         validationMessage.setWrapText(true);
 
         VBox content = new VBox(10,
-                new Label("Itemized expenses (select a line to remove it)"),
-                expenses, expenseEntry,
-                new HBox(8, new Label("Discount (%)"), discount),
-                new Label("Invoice preview"), preview, validationMessage);
+            new Label("Itemized expenses (select a line to remove it)"),
+            expenses, expenseEntry,
+            new HBox(8, new Label("Discount (%)"), discount),
+            new Label("Invoice preview"), preview, validationMessage
+        );
         content.setPadding(new Insets(8));
 
         Dialog<Invoice> dialog = new Dialog<>();
         dialog.setTitle("Finalize Invoice");
         dialog.setHeaderText("Review all charges before checking out the guest");
+        
         DialogPane pane = dialog.getDialogPane();
         pane.setContent(content);
         pane.setPrefWidth(760);
+        
         ButtonType finalize = new ButtonType("Finalize Invoice", ButtonBar.ButtonData.OK_DONE);
         pane.getButtonTypes().setAll(finalize, ButtonType.CANCEL);
+        
         Button finalizeButton = (Button) pane.lookupButton(finalize);
+        
         Invoice[] finalizedInvoice = new Invoice[1];
         String[] finalizedInvoiceText = new String[1];
 
@@ -393,6 +411,7 @@ public final class DashboardView extends BorderPane {
                 }
             }
         });
+
         dialog.setResultConverter(button -> button == finalize ? finalizedInvoice[0] : null);
         dialog.showAndWait().ifPresent(invoice -> {
             invoiceOutput.setText(finalizedInvoiceText[0]);
@@ -407,8 +426,9 @@ public final class DashboardView extends BorderPane {
         });
     }
 
-    private Invoice prepareInvoicePreview(int roomNumber, LocalDate checkOutDate,
-                                          ListView<InvoiceLine> expenses, TextField discount) {
+    private Invoice prepareInvoicePreview(int roomNumber, LocalDate checkOutDate, ListView<InvoiceLine> expenses, 
+        TextField discount) 
+    {
         double discountPercent = parseMoney(discount.getText(), "Discount percentage");
         return hotelService.prepareInvoice(roomNumber, checkOutDate,
                 List.copyOf(expenses.getItems()), discountPercent);
@@ -971,23 +991,13 @@ public final class DashboardView extends BorderPane {
     }
 
     private String roomColor(RoomStatus status) {
-        if (selectedTheme == Theme.DARK) {
-            return switch (status) {
-                case AVAILABLE -> "-fx-background-color: #214b32; -fx-border-color: #4f9567; "
-                        + "-fx-text-fill: #e5f4e8;";
-                case OCCUPIED -> "-fx-background-color: #5a3035; -fx-border-color: #c97a7d; "
-                        + "-fx-text-fill: #ffe8e8;";
-                case MAINTENANCE -> "-fx-background-color: #66531f; -fx-border-color: #c7aa56; "
-                        + "-fx-text-fill: #fff3cf;";
-            };
-        }
         return switch (status) {
-            case AVAILABLE -> "-fx-background-color: #d7f0df; -fx-border-color: #70a883; "
-                    + "-fx-text-fill: #17324d;";
-            case OCCUPIED -> "-fx-background-color: #f7d9d7; -fx-border-color: #c97770; "
-                    + "-fx-text-fill: #542722;";
-            case MAINTENANCE -> "-fx-background-color: #fff0c2; -fx-border-color: #c7a64d; "
-                    + "-fx-text-fill: #4f3d09;";
+            case AVAILABLE -> "-fx-background-color: #fff6e3; -fx-border-color: #14191f; "
+                    + "-fx-text-fill: #14191f;";
+            case OCCUPIED -> "-fx-background-color: #14191f; -fx-border-color: #fff6e3; "
+                    + "-fx-text-fill: #fff6e3;";
+            case MAINTENANCE -> "-fx-background-color: #39485c; -fx-border-color: #fff6e3; "
+                    + "-fx-text-fill: #fff6e3;";
         };
     }
 
