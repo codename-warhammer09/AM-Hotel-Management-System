@@ -16,6 +16,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.Node;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
@@ -97,7 +98,37 @@ public final class AuthenticationView extends BorderPane {
 
         tabs.getTabs().setAll(signIn, createAccount);
         tabs.setMaxWidth(560);
+        fitToSelectedTabContent(tabs);
         return tabs;
+    }
+
+    private static void fitToSelectedTabContent(TabPane tabs) {
+        Runnable resize = () -> Platform.runLater(() -> {
+            Tab selected = tabs.getSelectionModel().getSelectedItem();
+            if (selected == null || tabs.getScene() == null || tabs.getWidth() <= 0) {
+                return;
+            }
+
+            tabs.applyCss();
+            tabs.layout();
+            Node header = tabs.lookup(".tab-header-area");
+            if (header == null) {
+                return;
+            }
+
+            double width = tabs.getWidth();
+            double headerHeight = header.getLayoutBounds().getHeight();
+            tabs.setPrefHeight(selected.getContent().prefHeight(width) + headerHeight
+                    + tabs.getInsets().getTop() + tabs.getInsets().getBottom());
+        });
+        tabs.getSelectionModel().selectedItemProperty().addListener(
+                (observable, previous, selected) -> resize.run());
+        tabs.widthProperty().addListener((observable, previous, width) -> resize.run());
+        tabs.sceneProperty().addListener((observable, previous, scene) -> {
+            if (scene != null) {
+                resize.run();
+            }
+        });
     }
 
     private VBox buildFirstAdministratorForm() {

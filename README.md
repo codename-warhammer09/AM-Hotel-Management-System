@@ -21,7 +21,7 @@ The authentication screen displays the AM Hotel Groups logo for sign-in, registr
 
 `src/main/resources/com/amhotel/view/authentication.fxml` is an editable FXML layout for the authentication screen. Open it directly in JavaFX Scene Builder. It is a visual starting point and is not currently loaded by the running application; the live screens are still built in Java.
 
-The current application version is `0.9.5` and is maintained in `src/main/resources/version-info.properties`; application features read it through the shared version utility and display it as `v0.9.5`. Keep the Maven project version in `pom.xml` synchronized with the manifest. The test suite checks for drift; update both in the same commit when cutting a release.
+The current application version is `v0.9.5.1` and is maintained as `0.9.5.1` in `src/main/resources/version-info.properties`; application features read it through the shared version utility and display it with the `v` prefix. Keep the Maven project version in `pom.xml` synchronized with the manifest. The test suite checks for drift; update both in the same commit when cutting a release.
 
 **Referral-key note:** The key is reusable. Anyone who has it can create an account and choose Administrator, so share it only with trusted users. The key is encrypted for later display and remains available through the developer console after signing in. An administrator can generate a replacement from the Finance & Rates tab; that immediately invalidates the old key, and the replacement includes a copy button.
 
