@@ -1,8 +1,10 @@
 # AM Hotel Management System
 
-A JavaFX desktop application for AM Hotel Groups, developed as an Object-Oriented Programming Course Semester Project by Arsal Abbas Mirza (013) and Mirza Abdul Rafea (027).
+A JavaFX desktop application for AM Hotel Groups, developed as an Object-Oriented Programming Course Semester Project by Arsal Abbas Mirza (013) and Mirza Abdul Rafea (027) - students at the Department of Computer Engineering, COMSATS University Islamabad, Lahore Campus.
 
 The system supports room allocation, guest check-in/check-out, itemized invoice finalization and printing, guest lookup and history, staff and finance management, room maintenance, service add-ons, role-based accounts, and encrypted local records.
+
+And it is, indeed, very cool.
 
 ## Run the application
 
