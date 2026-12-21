@@ -150,6 +150,27 @@ public final class ConsoleRepository {
         }
     }
 
+    public String readLatestIncidentLog() {
+        if (!Files.isDirectory(directory)) {
+            return "No console incident log is available.";
+        }
+        int latestLogNumber = 0;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory)) {
+            for (Path file : files) {
+                Matcher matcher = LOG_NAME.matcher(file.getFileName().toString());
+                if (matcher.matches() && Files.isRegularFile(file)) {
+                    latestLogNumber = Math.max(latestLogNumber, Integer.parseInt(matcher.group(1)));
+                }
+            }
+            if (latestLogNumber == 0) {
+                return "No console incident log is available.";
+            }
+            return Files.readString(logFile(latestLogNumber), StandardCharsets.UTF_8);
+        } catch (IOException | NumberFormatException ex) {
+            throw new PersistenceException("Could not read the developer console audit log.", ex);
+        }
+    }
+
     private static long countLines(Path file) throws IOException {
         try (Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
             return lines.count();

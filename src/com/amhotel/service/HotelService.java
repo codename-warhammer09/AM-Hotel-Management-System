@@ -4,6 +4,7 @@ import com.amhotel.model.Department;
 import com.amhotel.model.DeluxeRoom;
 import com.amhotel.model.FinancialSummary;
 import com.amhotel.model.Guest;
+import com.amhotel.model.GuestDetailsValidator;
 import com.amhotel.model.HotelState;
 import com.amhotel.model.Invoice;
 import com.amhotel.model.InvoiceLine;
@@ -37,9 +38,12 @@ public final class HotelService {
         if (preferredType == null || guest == null || checkInDate == null) {
             throw new IllegalArgumentException("Room type, guest details, and check-in date are required.");
         }
+        String identificationNumber =
+                GuestDetailsValidator.normalizeIdentificationSearch(guest.getIdentificationNumber());
         boolean alreadyStaying = hotel.getStayHistory().stream()
-                .anyMatch(stay -> stay.isActive() && stay.getGuest().getIdentificationNumber()
-                        .equalsIgnoreCase(guest.getIdentificationNumber()));
+                .anyMatch(stay -> stay.isActive()
+                        && GuestDetailsValidator.normalizeIdentificationSearch(
+                                stay.getGuest().getIdentificationNumber()).equalsIgnoreCase(identificationNumber));
         if (alreadyStaying) {
             throw new IllegalStateException("This guest already has an active room.");
         }

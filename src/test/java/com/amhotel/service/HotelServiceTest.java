@@ -32,7 +32,7 @@ class HotelServiceTest {
         LocalDate today = LocalDate.of(2026, 11, 25);
 
         Stay stay = service.checkIn("Standard",
-                new Guest("Samira Khan", "03001234567", "PK-4451"), today);
+                new Guest("Samira Khan", "03001234567", "3520212345671"), today);
 
         var invoice = service.prepareInvoice(stay.getRoomNumber(), today,
                 List.of(AddOnService.LAUNDRY.toInvoiceLine()), 0);
@@ -52,7 +52,7 @@ class HotelServiceTest {
         HotelService service = new HotelService(hotel);
         LocalDate arrival = LocalDate.of(2026, 11, 25);
         Stay stay = service.checkIn("Standard",
-                new Guest("Samira Khan", "03001234567", "PK-4451"), arrival);
+                new Guest("Samira Khan", "03001234567", "3520212345671"), arrival);
 
         assertThrows(IllegalArgumentException.class, () -> service.finalizeCheckout(stay.getRoomNumber(),
                 arrival.plusDays(2), service.prepareInvoice(stay.getRoomNumber(), arrival.plusDays(2),
@@ -89,7 +89,7 @@ class HotelServiceTest {
         HotelService service = new HotelService(hotel);
         LocalDate today = LocalDate.of(2026, 11, 25);
         Stay stay = service.checkIn("Standard",
-                new Guest("Samira Khan", "03001234567", "PK-4451"), today);
+                new Guest("Samira Khan", "03001234567", "3520212345671"), today);
         var invoice = service.prepareInvoice(stay.getRoomNumber(), today, List.of(), 100);
 
         assertEquals(0, invoice.getTotal());
@@ -103,7 +103,7 @@ class HotelServiceTest {
         HotelService service = new HotelService(hotel);
         LocalDate today = LocalDate.of(2026, 11, 25);
         Stay stay = service.checkIn("Standard",
-                new Guest("Samira Khan", "03001234567", "PK-4451"), today);
+                new Guest("Samira Khan", "03001234567", "3520212345671"), today);
         var invoice = service.prepareInvoice(stay.getRoomNumber(), today, List.of(), 0);
         service.finalizeCheckout(stay.getRoomNumber(), today, invoice, UserRole.ADMINISTRATOR, null);
 
@@ -120,17 +120,17 @@ class HotelServiceTest {
         HotelService service = new HotelService(hotel);
         LocalDate today = LocalDate.of(2026, 11, 25);
         Stay stay = service.checkIn("Deluxe",
-                new Guest("Areeba Ahmed", "03001112222", "PK-9001"), today);
+                new Guest("Areeba Ahmed", "03001112222", "3520212345671"), today);
 
         assertThrows(IllegalStateException.class, () -> service.checkIn("Deluxe",
-                new Guest("Areeba Ahmed (second booking)", "03002223333", "PK-9001"), today));
+                new Guest("Areeba Ahmed (second booking)", "03002223333", "3520212345671"), today));
         assertThrows(IllegalArgumentException.class, () -> service.prepareInvoice(stay.getRoomNumber(),
                 today.minusDays(1), List.of(), 0));
 
         assertThrows(IllegalStateException.class, () -> service.setRoomInMaintenance(stay.getRoomNumber(), true));
         service.setRoomInMaintenance(52, true);
         Stay nextGuest = service.checkIn("Deluxe",
-                new Guest("Third Guest", "03003334444", "PK-9003"), today);
+                new Guest("Third Guest", "03003334444", "3520212345672"), today);
         assertEquals(53, nextGuest.getRoomNumber());
         assertEquals(RoomStatus.MAINTENANCE, hotel.getRoom(52).getStatus());
     }
@@ -142,15 +142,15 @@ class HotelServiceTest {
         GuestDirectoryService directory = new GuestDirectoryService(hotel);
         LocalDate arrival = LocalDate.of(2026, 11, 20);
         Stay stay = hotelService.checkIn("Standard",
-                new Guest("Nadia Rahman", "03005556666", "CNIC-8899"), arrival);
+                new Guest("Nadia Rahman", "03005556666", "3520212345673"), arrival);
         var invoice = hotelService.prepareInvoice(stay.getRoomNumber(), arrival.plusDays(2),
                 List.of(), 0);
         hotelService.finalizeCheckout(stay.getRoomNumber(), arrival.plusDays(2), invoice,
                 UserRole.ADMINISTRATOR, null);
 
         assertEquals(1, directory.searchByName("dia rah").size());
-        assertEquals(1, directory.searchByIdentification("cnic-8899").size());
-        assertEquals(arrival.plusDays(2), directory.searchByIdentification("CNIC-8899")
+        assertEquals(1, directory.searchByIdentification("35202-1234567-3").size());
+        assertEquals(arrival.plusDays(2), directory.searchByIdentification("3520212345673")
                 .get(0).getCheckOutDate());
     }
 
@@ -159,7 +159,7 @@ class HotelServiceTest {
         HotelState hotel = new HotelState();
         HotelService service = new HotelService(hotel);
         Stay stay = service.checkIn("Standard",
-                new Guest("Mina Ali", "03001112222", "PK-1010"), LocalDate.of(2026, 11, 25));
+                new Guest("Mina Ali", "03001112222", "3520212345674"), LocalDate.of(2026, 11, 25));
 
         assertThrows(IllegalStateException.class, () -> service.persistOrRollback(
                 () -> { throw new IllegalStateException("disk unavailable"); },
@@ -177,14 +177,14 @@ class HotelServiceTest {
         HotelService service = new HotelService(hotel);
         LocalDate september = LocalDate.of(2026, 9, 30);
         Stay septemberStay = service.checkIn("Standard",
-                new Guest("September Guest", "03000000001", "ID-SEP"), september);
+                new Guest("September Guest", "03000000001", "3520212345675"), september);
         var septemberInvoice = service.prepareInvoice(septemberStay.getRoomNumber(),
                 LocalDate.of(2026, 10, 1), List.of(), 0);
         service.finalizeCheckout(septemberStay.getRoomNumber(), LocalDate.of(2026, 10, 1),
                 septemberInvoice, UserRole.ADMINISTRATOR, null);
 
         Stay octoberStay = service.checkIn("Standard",
-                new Guest("October Guest", "03000000002", "ID-OCT"), LocalDate.of(2026, 10, 1));
+                new Guest("October Guest", "03000000002", "3520212345676"), LocalDate.of(2026, 10, 1));
         var octoberInvoice = service.prepareInvoice(octoberStay.getRoomNumber(),
                 LocalDate.of(2026, 10, 3), List.of(), 0);
         service.finalizeCheckout(octoberStay.getRoomNumber(), LocalDate.of(2026, 10, 3),

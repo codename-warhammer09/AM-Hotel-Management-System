@@ -2,8 +2,11 @@ package com.amhotel.repository;
 
 import com.amhotel.exception.AccountException;
 import com.amhotel.model.Guest;
+import com.amhotel.model.GuestCategory;
 import com.amhotel.model.HotelState;
+import com.amhotel.model.IdentificationType;
 import com.amhotel.model.InvoiceLine;
+import com.amhotel.model.Person;
 import com.amhotel.model.RoomStatus;
 import com.amhotel.model.UserRole;
 import com.amhotel.service.AccountService;
@@ -13,6 +16,7 @@ import com.amhotel.service.Session;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -41,10 +45,10 @@ class LocalStorageTest {
         HotelState state = new HotelState();
         HotelService hotelService = new HotelService(state);
         hotelService.checkIn("Suite",
-                new Guest("Nadia Mir", "03004567891", "ID-553311"),
+                new Guest("Nadia Mir", "03004567891", "3520212345679"),
                 LocalDate.of(2026, 11, 25));
         var completedStay = hotelService.checkIn("Standard",
-                new Guest("Farah Ali", "03001112222", "ID-440011"),
+                new Guest("Farah Ali", "03001112222", "3520212345680"),
                 LocalDate.of(2026, 11, 25));
         var preview = hotelService.prepareInvoice(completedStay.getRoomNumber(),
                 LocalDate.of(2026, 11, 26), java.util.List.of(new InvoiceLine("Room service", 1, 230)), 12.5);
@@ -74,6 +78,10 @@ class LocalStorageTest {
 
         assertEquals(RoomStatus.OCCUPIED, restored.getRoom(81).getStatus());
         assertEquals("Nadia Mir", restored.getRoom(81).getCurrentStay().getGuest().getFullName());
+        assertEquals(GuestCategory.DOMESTIC,
+                restored.getRoom(81).getCurrentStay().getGuest().getCategory());
+        assertEquals(IdentificationType.CNIC,
+                restored.getRoom(81).getCurrentStay().getGuest().getIdentificationType());
         assertEquals(2, restored.getStayHistory().size());
         var restoredInvoice = restored.getStayHistory().stream()
                 .filter(stay -> stay.getGuest().getFullName().equals("Farah Ali"))
@@ -109,6 +117,34 @@ class LocalStorageTest {
     }
 
     @Test
+    void guestMetadataRoundTripsAndMissingLegacyMetadataDefaultsToUnknown() throws Exception {
+        EncryptedHotelRepository repository =
+                new EncryptedHotelRepository(temporaryDirectory.resolve("guest-metadata.bin"));
+        byte[] key = new byte[32];
+        HotelState state = new HotelState();
+        Guest international = new Guest("Alex Smith", "+44 20-7946-0958", "AB 123-456",
+                GuestCategory.INTERNATIONAL, IdentificationType.PASSPORT);
+        state.addStay(new com.amhotel.model.Stay(1, international, LocalDate.of(2026, 12, 1)));
+
+        Guest legacy = new Guest("Sam Lee", "03001234567", "3520212345671");
+        convertToLegacyGuestRecord(legacy);
+        state.addStay(new com.amhotel.model.Stay(2, legacy, LocalDate.of(2026, 12, 1)));
+
+        repository.save(state, key);
+        HotelState restored = repository.load(key);
+
+        Guest restoredInternational = restored.getStayHistory().get(0).getGuest();
+        assertEquals("+442079460958", restoredInternational.getContactNumber());
+        assertEquals(GuestCategory.INTERNATIONAL, restoredInternational.getCategory());
+        assertEquals(IdentificationType.PASSPORT, restoredInternational.getIdentificationType());
+        Guest restoredLegacy = restored.getStayHistory().get(1).getGuest();
+        assertEquals("legacy-id-42", restoredLegacy.getIdentificationNumber());
+        assertEquals("+92 300 1234567", restoredLegacy.getContactNumber());
+        assertEquals(GuestCategory.UNKNOWN, restoredLegacy.getCategory());
+        assertEquals(IdentificationType.UNKNOWN, restoredLegacy.getIdentificationType());
+    }
+
+    @Test
     void failedInitialHotelSetupCanRemoveOnlyItsOwnAdministratorRegistry() {
         Path accountFile = temporaryDirectory.resolve("accounts.properties");
         AccountService accounts = new AccountService(new AccountRepository(accountFile));
@@ -132,5 +168,20 @@ class LocalStorageTest {
         AccountRepository repository = new AccountRepository(accountFile);
 
         assertThrows(com.amhotel.exception.PersistenceException.class, repository::load);
+    }
+
+    private static void convertToLegacyGuestRecord(Guest guest) throws ReflectiveOperationException {
+        Field category = Guest.class.getDeclaredField("category");
+        Field identificationType = Guest.class.getDeclaredField("identificationType");
+        Field contactNumber = Guest.class.getDeclaredField("contactNumber");
+        Field identificationNumber = Person.class.getDeclaredField("identificationNumber");
+        category.setAccessible(true);
+        identificationType.setAccessible(true);
+        contactNumber.setAccessible(true);
+        identificationNumber.setAccessible(true);
+        category.set(guest, null);
+        identificationType.set(guest, null);
+        contactNumber.set(guest, "+92 300 1234567");
+        identificationNumber.set(guest, "legacy-id-42");
     }
 }

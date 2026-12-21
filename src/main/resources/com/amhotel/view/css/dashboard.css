@@ -14,7 +14,7 @@
 }
 
 .dashboard-root .label {
-    -fx-text-fill: #fff6e3;
+    -fx-text-fill: #ffffff;
 }
 
 .dashboard-root .dashboard-title,
@@ -23,11 +23,11 @@
 .dashboard-root .dashboard-tier-heading,
 .dashboard-root .dashboard-card-title {
     -fx-font-family: "plus jakarta sans bold";
-    -fx-text-fill: #fff6e3;
+    -fx-text-fill: #ffffff;
 }
 
 .dashboard-root .dashboard-subtitle {
-    -fx-text-fill: #fff6e3;
+    -fx-text-fill: #ffffff;
 }
 
 .dashboard-root .dashboard-title {
@@ -44,9 +44,9 @@
 }
 
 .dashboard-root .dashboard-card {
-    -fx-background-color: #fff6e3;
+    -fx-background-color: #ffffff;
     -fx-background-radius: 10px;
-    -fx-border-color: #fff6e3;
+    -fx-border-color: #ffffff;
     -fx-border-radius: 10px;
 }
 
@@ -68,33 +68,62 @@
 .dashboard-root .table-view {
     -fx-background-color: #14191f;
     -fx-control-inner-background: #14191f;
-    -fx-text-fill: #fff6e3;
-    -fx-prompt-text-fill: #fff6e3;
-    -fx-border-color: #fff6e3;
+    -fx-text-fill: #ffffff;
+    -fx-prompt-text-fill: #ffffff;
+    -fx-border-color: #ffffff;
     -fx-border-radius: 6px;
     -fx-background-radius: 6px;
 }
 
 .dashboard-root .combo-box .list-cell {
     -fx-background-color: #14191f;
-    -fx-text-fill: #fff6e3;
+    -fx-text-fill: #ffffff;
 }
 
 .dashboard-root .combo-box .list-cell:filled:selected,
 .dashboard-root .combo-box .list-cell:filled:hover {
-    -fx-background-color: #fff6e3;
-    -fx-text-fill: #14191f;
+    -fx-background-color: #14191f;
+    -fx-text-fill: #ffffff;
 }
 
 .dashboard-root .text-area .content {
     -fx-background-color: #14191f;
 }
 
+.dashboard-root .combo-box-base > .list-cell,
+.dashboard-root .date-picker > .text-field {
+    -fx-background-color: #14191f;
+    -fx-control-inner-background: #14191f;
+    -fx-text-fill: #ffffff;
+    -fx-prompt-text-fill: #ffffff;
+}
+
+.dashboard-root .combo-box-base > .arrow-button,
+.dashboard-root .date-picker > .arrow-button {
+    -fx-background-color: #14191f;
+}
+
+.dashboard-root .combo-box-base > .arrow-button > .arrow,
+.dashboard-root .date-picker > .arrow-button > .arrow {
+    -fx-background-color: #ffffff;
+}
+
+.combo-box-popup .list-cell {
+    -fx-background-color: #14191f;
+    -fx-text-fill: #ffffff;
+}
+
+.combo-box-popup .list-cell:filled:selected,
+.combo-box-popup .list-cell:filled:hover {
+    -fx-background-color: #39485c;
+    -fx-text-fill: #ffffff;
+}
+
 .dashboard-root .button,
 .dashboard-root .primary-button {
     -fx-background-color: #14191f;
     -fx-font-family: "plus jakarta sans bold";
-    -fx-text-fill: #fff6e3;
+    -fx-text-fill: #ffffff;
     -fx-font-size: 15px;
     -fx-border-color: #14191f;
     -fx-border-radius: 10px;
@@ -120,10 +149,10 @@
 
 .dashboard-root .tab-header-area .tab,
 .dashboard-root .tab-header-area .tab:selected {
-    -fx-background-color: #fff6e3;
+    -fx-background-color: #ffffff;
     -fx-background-radius: 10px;
     -fx-background-insets: 0 4 0 0;
-    -fx-border-color: #fff6e3;
+    -fx-border-color: #ffffff;
     -fx-border-radius: 10px;
     -fx-border-insets: 0 4 0 0;
 }
@@ -142,7 +171,7 @@
 .dashboard-root .table-view .column-header-background,
 .dashboard-root .table-view .column-header,
 .dashboard-root .table-view .filler {
-    -fx-background-color: #fff6e3;
+    -fx-background-color: #ffffff;
 }
 
 .dashboard-root .table-view .column-header .label {
@@ -150,12 +179,12 @@
 }
 
 .dashboard-root .table-view .table-cell {
-    -fx-text-fill: #fff6e3;
+    -fx-text-fill: #ffffff;
 }
 
 .dashboard-root .table-row-cell {
     -fx-background-color: #14191f;
-    -fx-border-color: #fff6e3;
+    -fx-border-color: #ffffff;
 }
 
 .dashboard-root .table-row-cell:odd {

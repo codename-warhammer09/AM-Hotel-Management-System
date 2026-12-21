@@ -23,7 +23,7 @@ final class BrandLogo {
                 imageView.setSmooth(true);
                 imageView.setAccessibleText("AM Hotel Groups logo");
                 StackPane frame = new StackPane(imageView);
-                frame.setStyle("-fx-background-color: #fff6e3; -fx-background-radius: 10px;");
+                frame.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 10px;");
                 frame.setAccessibleText("AM Hotel Groups logo");
                 return frame;
             }

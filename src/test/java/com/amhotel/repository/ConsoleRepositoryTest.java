@@ -45,5 +45,6 @@ class ConsoleRepositoryTest {
         assertEquals(1, Files.readAllLines(temporaryDirectory.resolve("AMHM Console Log - [2].txt")).size());
         assertTrue(Files.readString(temporaryDirectory.resolve("AMHM Console Log - [1].txt"))
                 .startsWith("[2026-11-30 12:00:00; Got from system] : refkey, proceeded, deskuser"));
+        assertTrue(repository.readLatestIncidentLog().contains("refkey, proceeded, deskuser"));
     }
 }

@@ -1,5 +1,6 @@
 package com.amhotel.service;
 
+import com.amhotel.model.UserRole;
 import com.amhotel.repository.ConsoleRepository;
 import com.amhotel.util.ApplicationVersion;
 
@@ -19,6 +20,8 @@ public final class DeveloperConsoleService {
     private final BooleanSupplier confirmReset;
     private final Runnable resetAction;
     private final Supplier<String> status;
+    private final Supplier<UserRole> loggedInRole;
+    private final Supplier<String> applicationActionLog;
     private final BiConsumer<String, String> applicationAudit;
     private final Clock clock;
 
@@ -27,6 +30,7 @@ public final class DeveloperConsoleService {
                                    BooleanSupplier confirmReset, Runnable resetAction) {
         this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
                 resetAction, () -> "Application status is unavailable.", (action, details) -> { },
+                () -> null, () -> "No application action log is available.",
                 Clock.systemDefaultZone());
     }
 
@@ -35,7 +39,8 @@ public final class DeveloperConsoleService {
                                    BooleanSupplier confirmReset, Runnable resetAction,
                                    Supplier<String> status) {
         this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
-                resetAction, status, (action, details) -> { }, Clock.systemDefaultZone());
+                resetAction, status, (action, details) -> { }, () -> null,
+                () -> "No application action log is available.", Clock.systemDefaultZone());
     }
 
     public DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
@@ -43,13 +48,35 @@ public final class DeveloperConsoleService {
                                    BooleanSupplier confirmReset, Runnable resetAction,
                                    Supplier<String> status, BiConsumer<String, String> applicationAudit) {
         this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
-                resetAction, status, applicationAudit, Clock.systemDefaultZone());
+                resetAction, status, applicationAudit, () -> null,
+                () -> "No application action log is available.", Clock.systemDefaultZone());
+    }
+
+    public DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
+                                   Supplier<String> referralKey, BooleanSupplier referralKeyExists,
+                                   BooleanSupplier confirmReset, Runnable resetAction,
+                                   Supplier<String> status, BiConsumer<String, String> applicationAudit,
+                                   Supplier<UserRole> loggedInRole, Supplier<String> applicationActionLog) {
+        this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
+                resetAction, status, applicationAudit, loggedInRole, applicationActionLog,
+                Clock.systemDefaultZone());
     }
 
     DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
                              Supplier<String> referralKey, BooleanSupplier referralKeyExists,
                              BooleanSupplier confirmReset, Runnable resetAction, Supplier<String> status,
                              BiConsumer<String, String> applicationAudit,
+                             Clock clock) {
+        this(repository, loggedInUsername, referralKey, referralKeyExists, confirmReset,
+                resetAction, status, applicationAudit, () -> null,
+                () -> "No application action log is available.", clock);
+    }
+
+    DeveloperConsoleService(ConsoleRepository repository, Supplier<String> loggedInUsername,
+                             Supplier<String> referralKey, BooleanSupplier referralKeyExists,
+                             BooleanSupplier confirmReset, Runnable resetAction, Supplier<String> status,
+                             BiConsumer<String, String> applicationAudit,
+                             Supplier<UserRole> loggedInRole, Supplier<String> applicationActionLog,
                              Clock clock) {
         this.repository = repository;
         this.loggedInUsername = loggedInUsername;
@@ -58,6 +85,8 @@ public final class DeveloperConsoleService {
         this.confirmReset = confirmReset;
         this.resetAction = resetAction;
         this.status = status;
+        this.loggedInRole = loggedInRole;
+        this.applicationActionLog = applicationActionLog;
         this.applicationAudit = applicationAudit;
         this.clock = clock;
     }
@@ -147,6 +176,12 @@ public final class DeveloperConsoleService {
             log("status", "proceeded");
             return new CommandResult(status.get(), false);
         }
+        if ("consolelog".equalsIgnoreCase(command)) {
+            return showConsoleLog();
+        }
+        if ("actionlog".equalsIgnoreCase(command)) {
+            return showApplicationActionLog();
+        }
         if ("help".equalsIgnoreCase(command)) {
             log("help", "proceeded");
             return new CommandResult(helpText(), false);
@@ -164,6 +199,43 @@ public final class DeveloperConsoleService {
         return new CommandResult("Unknown command. Type help to see available commands.", false);
     }
 
+    private CommandResult showConsoleLog() {
+        log("consolelog", "pending");
+        try {
+            String output = repository.readLatestIncidentLog();
+            log("consolelog", "proceeded");
+            return new CommandResult("Latest console incident log:\n" + output, false);
+        } catch (RuntimeException ex) {
+            auditFailure("consolelog", ex);
+            throw ex;
+        }
+    }
+
+    private CommandResult showApplicationActionLog() {
+        if (!hasActiveUser() || loggedInRole.get() != UserRole.ADMINISTRATOR) {
+            log("actionlog", "aborted; administrator login required");
+            return new CommandResult(
+                    "Sign in to an administrator account before viewing application action logs.", false);
+        }
+        log("actionlog", "pending");
+        try {
+            String output = applicationActionLog.get();
+            log("actionlog", "proceeded");
+            return new CommandResult("Current application action log:\n" + output, false);
+        } catch (RuntimeException ex) {
+            auditFailure("actionlog", ex);
+            throw ex;
+        }
+    }
+
+    private void auditFailure(String command, RuntimeException failure) {
+        try {
+            log(command, "failed");
+        } catch (RuntimeException loggingFailure) {
+            failure.addSuppressed(loggingFailure);
+        }
+    }
+
     private String helpText() {
         return "AM Hotel Management System v" + ApplicationVersion.current()
                 + " - Developed by A.A. Mirza & Mirza Abdul Rafea - December 2026\n"
@@ -173,9 +245,11 @@ public final class DeveloperConsoleService {
                 + "  clear     Clear the console output (no user login required).\n"
                 + "  status    Show signed-in user and hotel status (requires an active user login).\n"
                 + "  refkey    Show the current referral key (sign in to unlock an active key).\n"
+                + "  consolelog Show the latest console incident log (no hotel login required).\n"
+                + "  actionlog Show the current application action log (requires a signed-in administrator).\n"
                 + "  newpword  Change the developer passcode (no user login required).\n"
                 + "  reset     Reset local application data after confirmation (no user login required).\n"
-                + "Active user login required: status; refkey when an active key is available.\n"
+                + "Active user login required: status; refkey when an active key is available; actionlog (administrator).\n"
                 + "All commands require developer-console authentication.";
     }
 

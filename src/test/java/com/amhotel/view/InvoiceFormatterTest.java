@@ -26,7 +26,7 @@ class InvoiceFormatterTest {
 
     @Test
     void includesReferenceUserTimestampItemizationAndNotRequiredApproval() {
-        Stay stay = new Stay(12, new Guest("Mina Ali", "03001112222", "PK-1010"),
+        Stay stay = new Stay(12, new Guest("Mina Ali", "03001112222", "3520212345677"),
                 LocalDate.of(2026, 11, 25));
         Invoice invoice = new Invoice(2, 4_000,
                 List.of(new InvoiceLine("Breakfast", 2, 550)), 10);
@@ -58,7 +58,7 @@ class InvoiceFormatterTest {
         AccountService.AdministratorApproval approval = accounts.authenticateAdministrator(
                 "hoteladmin", "Admin-Password-742!".toCharArray());
         assertNotNull(approval);
-        Stay stay = new Stay(4, new Guest("Ava Khan", "03001110000", "PK-2020"),
+        Stay stay = new Stay(4, new Guest("Ava Khan", "03001110000", "3520212345678"),
                 LocalDate.of(2026, 12, 1));
         Invoice invoice = new Invoice(1, 2_000, List.of(), 30);
 

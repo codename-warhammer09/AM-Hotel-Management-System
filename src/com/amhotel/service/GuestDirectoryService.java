@@ -1,5 +1,6 @@
 package com.amhotel.service;
 
+import com.amhotel.model.GuestDetailsValidator;
 import com.amhotel.model.HotelState;
 import com.amhotel.model.Stay;
 
@@ -32,9 +33,10 @@ public final class GuestDirectoryService implements Searchable<Stay> {
         if (exactNumber == null || exactNumber.isBlank()) {
             return List.of();
         }
+        String query = GuestDetailsValidator.normalizeIdentificationSearch(exactNumber);
         return hotel.getStayHistory().stream()
-                .filter(stay -> stay.getGuest().getIdentificationNumber()
-                        .equalsIgnoreCase(exactNumber.trim()))
+                .filter(stay -> GuestDetailsValidator.normalizeIdentificationSearch(
+                        stay.getGuest().getIdentificationNumber()).equalsIgnoreCase(query))
                 .toList();
     }
 }

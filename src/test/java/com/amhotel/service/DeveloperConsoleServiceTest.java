@@ -1,5 +1,6 @@
 package com.amhotel.service;
 
+import com.amhotel.model.UserRole;
 import com.amhotel.repository.ConsoleRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -11,8 +12,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -122,6 +125,55 @@ class DeveloperConsoleServiceTest {
     }
 
     @Test
+    void consolelogShowsTheLatestIncidentFileWithoutAHotelLogin() {
+        Path consoleDirectory = temporaryDirectory.resolve("console");
+        DeveloperConsoleService service = new DeveloperConsoleService(
+                new ConsoleRepository(consoleDirectory), () -> null, () -> null, () -> false,
+                () -> false, () -> { }, () -> "status", (action, details) -> { },
+                () -> null, () -> "unavailable");
+        service.open();
+        assertTrue(service.authenticate("Swordfish".toCharArray()));
+
+        String output = service.execute("consolelog").output();
+
+        assertTrue(output.startsWith("Latest console incident log:"));
+        assertTrue(output.contains("auth, proceeded, -"));
+        assertTrue(output.contains("consolelog, pending, -"));
+    }
+
+    @Test
+    void actionlogRequiresAnActiveAdministratorAndReadsOnlyAfterAuthorization() {
+        AtomicReference<String> username = new AtomicReference<>();
+        AtomicReference<UserRole> role = new AtomicReference<>();
+        AtomicInteger reads = new AtomicInteger();
+        DeveloperConsoleService service = new DeveloperConsoleService(new ConsoleRepository(
+                temporaryDirectory.resolve("console")), username::get, () -> null, () -> false,
+                () -> false, () -> { }, () -> "status", (action, details) -> { },
+                role::get, () -> {
+                    reads.incrementAndGet();
+                    return "action log contents";
+                });
+
+        assertTrue(service.execute("actionlog").output().contains("administrator account"));
+        assertEquals(0, reads.get());
+
+        role.set(UserRole.ADMINISTRATOR);
+        assertTrue(service.execute("actionlog").output().contains("administrator account"));
+        assertEquals(0, reads.get());
+
+        username.set("frontdesk");
+        role.set(UserRole.RECEPTIONIST);
+        assertTrue(service.execute("actionlog").output().contains("administrator account"));
+        assertEquals(0, reads.get());
+
+        role.set(UserRole.ADMINISTRATOR);
+        String output = service.execute("actionlog").output();
+        assertTrue(output.contains("Current application action log:"));
+        assertTrue(output.contains("action log contents"));
+        assertEquals(1, reads.get());
+    }
+
+    @Test
     void refkeyRequiresSignInBeforeRevealingAnActiveKey() {
         AtomicReference<String> username = new AtomicReference<>();
         DeveloperConsoleService service = new DeveloperConsoleService(new ConsoleRepository(
@@ -145,8 +197,11 @@ class DeveloperConsoleServiceTest {
         assertTrue(version.startsWith("AM Hotel Management System v"));
         assertTrue(help.startsWith(version + " - Developed by A.A. Mirza & Mirza Abdul Rafea - December 2026"));
         assertTrue(help.contains("status    Show signed-in user and hotel status (requires an active user login)."));
+        assertTrue(help.contains("consolelog Show the latest console incident log (no hotel login required)."));
+        assertTrue(help.contains("actionlog Show the current application action log (requires a signed-in administrator)."));
         assertTrue(help.contains("help      Show this command list and application information (no user login required)."));
-        assertTrue(help.contains("Active user login required: status; refkey when an active key is available."));
+        assertTrue(help.contains(
+                "Active user login required: status; refkey when an active key is available; actionlog (administrator)."));
         assertTrue(service.execute("clear").clearsOutput());
     }
 }

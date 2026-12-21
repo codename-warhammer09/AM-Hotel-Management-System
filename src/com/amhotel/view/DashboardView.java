@@ -2,6 +2,9 @@ package com.amhotel.view;
 
 import com.amhotel.model.Department;
 import com.amhotel.model.FinancialSummary;
+import com.amhotel.model.GuestCategory;
+import com.amhotel.model.GuestDetailsValidator;
+import com.amhotel.model.IdentificationType;
 import com.amhotel.model.HotelState;
 import com.amhotel.model.Invoice;
 import com.amhotel.model.InvoiceLine;
@@ -45,6 +48,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.text.Font;
@@ -180,22 +184,42 @@ public final class DashboardView extends BorderPane {
         ComboBox<String> roomType = new ComboBox<>();
         roomType.getItems().setAll("Standard", "Deluxe", "Luxury Suite");
         roomType.setValue("Standard");
+
+        ComboBox<GuestCategory> guestCategory = new ComboBox<>();
+        guestCategory.getItems().setAll(GuestCategory.DOMESTIC, GuestCategory.INTERNATIONAL);
+        guestCategory.setValue(GuestCategory.DOMESTIC);
+
+        ComboBox<IdentificationType> identificationType = new ComboBox<>();
+        updateIdentificationTypes(guestCategory.getValue(), identificationType);
         
         DatePicker checkInDate = new DatePicker(LocalDate.now());
         
         TextField guestName = new TextField();
         TextField contact = new TextField();
         TextField identification = new TextField();
+        updateIdentificationEditor(identification, identificationType.getValue());
+        contact.setPromptText("0300-1234567");
+        guestCategory.valueProperty().addListener((observable, previous, selected) -> {
+            updateIdentificationTypes(selected, identificationType);
+            identification.clear();
+            contact.setPromptText(selected == GuestCategory.INTERNATIONAL
+                    ? "+442079460958" : "0300-1234567");
+        });
+        identificationType.valueProperty().addListener((observable, previous, selected) ->
+                updateIdentificationEditor(identification, selected));
         
         GridPane checkInForm = formGrid(
-            new String[]{"Preferred room", "Check-in date", "Guest full name", "Contact number", "ID / passport"},
-            new Node[]{roomType, checkInDate, guestName, contact, identification}
+            new String[]{"Guest category", "Preferred room", "Check-in date", "Guest full name",
+                    "Contact number", "ID type", "Identification number"},
+            new Node[]{guestCategory, roomType, checkInDate, guestName, contact, identificationType,
+                    identification}
         );
         
         Button checkIn = primaryButton("Check in guest");
         checkIn.setOnAction(event -> perform(() -> {
             Stay stay = hotelService.checkIn(roomType.getValue(),
-                new com.amhotel.model.Guest(guestName.getText(), contact.getText(), identification.getText()),
+                new com.amhotel.model.Guest(guestName.getText(), contact.getText(), identification.getText(),
+                        guestCategory.getValue(), identificationType.getValue()),
                 checkInDate.getValue()
             );
             hotelService.persistOrRollback(save, () -> hotelService.rollbackCheckIn(stay));
@@ -829,6 +853,9 @@ public final class DashboardView extends BorderPane {
     private void configureGuestTable() {
         TableColumn<Stay, String> guest = new TableColumn<>("Guest");
         guest.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().getGuest().getFullName()));
+        TableColumn<Stay, String> category = new TableColumn<>("Category");
+        category.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                cell.getValue().getGuest().getCategory().toString()));
         TableColumn<Stay, String> room = new TableColumn<>("Room");
         room.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
                 Integer.toString(cell.getValue().getRoomNumber())));
@@ -848,7 +875,8 @@ public final class DashboardView extends BorderPane {
         TableColumn<Stay, String> total = new TableColumn<>("Invoice total");
         total.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
                 cell.getValue().getInvoice() == null ? "—" : "Rs. " + formatMoney(cell.getValue().getInvoice().getTotal())));
-        guestTable.getColumns().setAll(List.of(guest, room, identification, contact, arrival, departure, total));
+        guestTable.getColumns().setAll(List.of(guest, category, room, identification, contact,
+                arrival, departure, total));
         guestTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
@@ -992,12 +1020,12 @@ public final class DashboardView extends BorderPane {
 
     private String roomColor(RoomStatus status) {
         return switch (status) {
-            case AVAILABLE -> "-fx-background-color: #fff6e3; -fx-border-color: #14191f; "
+            case AVAILABLE -> "-fx-background-color: #ffffff; -fx-border-color: #14191f; "
                     + "-fx-text-fill: #14191f;";
-            case OCCUPIED -> "-fx-background-color: #14191f; -fx-border-color: #fff6e3; "
-                    + "-fx-text-fill: #fff6e3;";
-            case MAINTENANCE -> "-fx-background-color: #39485c; -fx-border-color: #fff6e3; "
-                    + "-fx-text-fill: #fff6e3;";
+            case OCCUPIED -> "-fx-background-color: #14191f; -fx-border-color: #ffffff; "
+                    + "-fx-text-fill: #ffffff;";
+            case MAINTENANCE -> "-fx-background-color: #39485c; -fx-border-color: #ffffff; "
+                    + "-fx-text-fill: #ffffff;";
         };
     }
 
@@ -1024,6 +1052,47 @@ public final class DashboardView extends BorderPane {
             grid.addRow(row, label, controls[row]);
         }
         return grid;
+    }
+
+    private static void updateIdentificationTypes(GuestCategory category,
+                                                  ComboBox<IdentificationType> identificationType) {
+        if (category == GuestCategory.DOMESTIC) {
+            identificationType.getItems().setAll(IdentificationType.CNIC, IdentificationType.B_FORM);
+            identificationType.setValue(IdentificationType.CNIC);
+        } else {
+            identificationType.getItems().setAll(IdentificationType.PASSPORT);
+            identificationType.setValue(IdentificationType.PASSPORT);
+        }
+    }
+
+    private static void updateIdentificationEditor(TextField field, IdentificationType type) {
+        boolean nationalIdentity = type == IdentificationType.CNIC || type == IdentificationType.B_FORM;
+        field.setTextFormatter(nationalIdentity ? cnicTextFormatter() : null);
+        field.setPromptText(nationalIdentity ? "XXXXX-XXXXXXX-X" : "Passport number");
+    }
+
+    private static TextFormatter<String> cnicTextFormatter() {
+        return new TextFormatter<>(change -> {
+            String proposedText = change.getControlNewText();
+            String digits = proposedText.replaceAll("[^0-9]", "");
+            int caretDigits = proposedText.substring(0,
+                    Math.min(change.getCaretPosition(), proposedText.length()))
+                    .replaceAll("[^0-9]", "").length();
+            int anchorDigits = proposedText.substring(0,
+                    Math.min(change.getAnchor(), proposedText.length()))
+                    .replaceAll("[^0-9]", "").length();
+            String masked = GuestDetailsValidator.formatCnicInput(digits);
+            change.setRange(0, change.getControlText().length());
+            change.setText(masked);
+            change.setCaretPosition(maskedCaretPosition(caretDigits));
+            change.setAnchor(maskedCaretPosition(anchorDigits));
+            return change;
+        });
+    }
+
+    private static int maskedCaretPosition(int digitsBeforeCaret) {
+        return digitsBeforeCaret + (digitsBeforeCaret > 5 ? 1 : 0)
+                + (digitsBeforeCaret > 12 ? 1 : 0);
     }
 
     private static Tab tab(String title, Node content) {

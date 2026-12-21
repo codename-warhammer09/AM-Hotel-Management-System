@@ -36,6 +36,8 @@ class ApplicationLogRepositoryTest {
         assertEquals(106, lines.size());
         assertTrue(lines.get(1).contains("user=frontdesk"));
         assertTrue(lines.get(1).contains("action=ROOM_UPDATED"));
+        assertEquals(String.join(System.lineSeparator(), lines) + System.lineSeparator(),
+                repository.readActiveLog());
     }
 
     @Test

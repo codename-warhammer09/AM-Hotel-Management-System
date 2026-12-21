@@ -73,6 +73,17 @@ public final class ApplicationLogRepository {
         return activeLogFile;
     }
 
+    public String readActiveLog() {
+        if (activeLogFile == null) {
+            return "No application action log is available for this session.";
+        }
+        try {
+            return Files.readString(activeLogFile, StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new PersistenceException("Could not read the application action log.", ex);
+        }
+    }
+
     private static String formatEntry(LocalDateTime occurredAt, String username, String action, String details) {
         return "[" + LOG_TIME.format(occurredAt) + "] "
                 + "user=" + clean(username) + " | action=" + clean(action)

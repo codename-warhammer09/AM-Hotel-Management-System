@@ -74,7 +74,9 @@ public final class ApplicationController {
                 this::confirmReset,
                 this::resetLocalData,
                 this::developerStatus,
-                this::recordAudit);
+                this::recordAudit,
+                () -> session == null ? null : session.getRole(),
+                applicationLog::readActiveLog);
         stage.setTitle("AM Hotel Management System");
         stage.setResizable(true);
         Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
