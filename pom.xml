@@ -5,7 +5,7 @@
 
     <groupId>com.amhotel</groupId>
     <artifactId>am-hotel-management-system</artifactId>
-    <version>1.0</version>
+    <version>1.0.5</version>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>

@@ -1,4 +1,6 @@
 # AM Hotel Management System: Complete Codebase Guide
+`Note:` This Documentation File only covers the version v0.9.5 and is
+deprecated for v1.0+
 
 ## 1. What this application is
 

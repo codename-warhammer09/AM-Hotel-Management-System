@@ -26,6 +26,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.print.PageLayout;
 import javafx.print.PrinterJob;
 import javafx.scene.Node;
@@ -53,6 +54,10 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
+import javafx.scene.text.TextAlignment;
+import javafx.scene.text.TextFlow;
+import javafx.stage.Screen;
+import javafx.stage.Window;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -518,19 +523,34 @@ public final class DashboardView extends BorderPane {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Finalized Invoice");
         dialog.setHeaderText("Guest checkout is complete");
-        TextArea content = new TextArea(invoiceText);
-        content.setEditable(false);
-        content.setWrapText(true);
-        content.setPrefColumnCount(72);
-        content.setPrefRowCount(22);
-        content.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
-        VBox brandedContent = new VBox(12, BrandLogo.create(230), content);
-        brandedContent.setAlignment(Pos.TOP_CENTER);
-        dialog.getDialogPane().setContent(brandedContent);
-        dialog.getDialogPane().setPrefWidth(720);
+        Window owner = getScene().getWindow();
+        Rectangle2D ownerBounds = new Rectangle2D(owner.getX(), owner.getY(), owner.getWidth(), owner.getHeight());
+        Rectangle2D screenBounds = Screen.getScreensForRectangle(ownerBounds).stream()
+                .findFirst()
+                .orElse(Screen.getPrimary())
+                .getVisualBounds();
+        double dialogWidth = Math.min(720, screenBounds.getWidth() * 0.9);
+        double viewportWidth = Math.max(180, Math.min(660, dialogWidth - 48));
+        double viewportHeight = Math.max(160, Math.min(420, screenBounds.getHeight() - 220));
+
+        Text invoiceTextNode = new Text(invoiceText);
+        invoiceTextNode.setFont(Font.font("Monospaced", 12));
+        TextFlow content = new TextFlow(invoiceTextNode);
+        content.setTextAlignment(TextAlignment.CENTER);
+        VBox invoiceContent = new VBox(12, BrandLogo.create(Math.min(230, viewportWidth * 0.6)), content);
+        invoiceContent.setAlignment(Pos.TOP_CENTER);
+        ScrollPane invoicePreview = new ScrollPane(invoiceContent);
+        invoicePreview.setFitToWidth(true);
+        invoicePreview.setPrefViewportWidth(viewportWidth);
+        invoicePreview.setPrefViewportHeight(viewportHeight);
+        invoicePreview.setMaxHeight(viewportHeight);
+        DialogPane dialogPane = dialog.getDialogPane();
+        dialogPane.setContent(invoicePreview);
+        dialogPane.setPrefWidth(dialogWidth);
+        dialogPane.setMaxHeight(screenBounds.getHeight() - 80);
         ButtonType print = new ButtonType("Print invoice", ButtonBar.ButtonData.OTHER);
-        dialog.getDialogPane().getButtonTypes().setAll(print, ButtonType.CLOSE);
-        Button printButton = (Button) dialog.getDialogPane().lookupButton(print);
+        dialogPane.getButtonTypes().setAll(print, ButtonType.CLOSE);
+        Button printButton = (Button) dialogPane.lookupButton(print);
         printButton.addEventFilter(ActionEvent.ACTION, event -> {
             try {
                 printInvoice(invoiceText);
@@ -539,6 +559,8 @@ public final class DashboardView extends BorderPane {
             }
             event.consume();
         });
+        dialog.initOwner(owner);
+        dialog.setResizable(true);
         dialog.showAndWait();
     }
 
@@ -571,6 +593,7 @@ public final class DashboardView extends BorderPane {
             Text pageText = new Text(String.join(System.lineSeparator(), lines.subList(start, end)));
             pageText.setFont(Font.font("Monospaced", 10));
             pageText.setWrappingWidth(layout.getPrintableWidth());
+            pageText.setTextAlignment(TextAlignment.CENTER);
             page.getChildren().add(pageText);
             if (!job.printPage(page)) {
                 job.cancelJob();
